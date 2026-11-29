@@ -1,0 +1,43 @@
+name: Compiler l'APK AFRI FARMERS ERP
+
+on:
+  push:
+    branches: [afri-farmers-erp]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compilation
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk AFRI_FARMERS_ERP.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AFRI_FARMERS_ERP-apk
+          path: AFRI_FARMERS_ERP.apk
+
+      - name: Publication (lien de téléchargement direct)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: afri-farmers-erp-v1.0.${{ github.run_number }}
+          name: AFRI FARMERS ERP v1.0 (build ${{ github.run_number }})
+          target_commitish: afri-farmers-erp
+          files: AFRI_FARMERS_ERP.apk
+          body: Application Android de AFRI FARMERS ERP (application Google Apps Script). Installer AFRI_FARMERS_ERP.apk.

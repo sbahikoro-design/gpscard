@@ -298,15 +298,15 @@ object Engine {
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
                     else -> "Autre"
                 }
-                setInternet(ok)
+                updateInternet(ok)
             }
-            override fun onLost(network: Network) { transport = "Aucune"; setInternet(false) }
+            override fun onLost(network: Network) { transport = "Aucune"; updateInternet(false) }
         }
         netCb = cb
         try { cm.registerDefaultNetworkCallback(cb, h) } catch (_: Exception) {}
     }
 
-    private fun setInternet(ok: Boolean) {
+    private fun updateInternet(ok: Boolean) {
         val was = internet
         internet = ok
         if (!ok && was) offlineSince = System.currentTimeMillis()

@@ -428,7 +428,7 @@ object Engine {
             if (dx * dx + dy * dy > radiusM.toDouble() * radiusM) continue
             val key = (kotlin.math.floor(dx / 40).toLong() shl 32) or (kotlin.math.floor(dy / 40).toLong() and 0xffffffffL)
             val a = agg.getOrPut(key) { DoubleArray(4) }
-            a[0] += s.pct; a[1] += 1.0; a[2] += s.lat; a[3] += s.lon
+            a[0] = a[0] + s.pct.toDouble(); a[1] = a[1] + 1.0; a[2] = a[2] + s.lat; a[3] = a[3] + s.lon
         }
         var best: DoubleArray? = null; var bestScore = -1.0
         for (a in agg.values) {

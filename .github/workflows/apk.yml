@@ -1,0 +1,36 @@
+name: Compiler BS NETWORK RESTORE
+
+on:
+  push:
+    branches: [bs-network-restore]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilation de l'APK
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk BS_NETWORK_RESTORE.apk
+      - name: Publication (lien de téléchargement direct)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bs-network-restore-v1.0.${{ github.run_number }}
+          name: BS NETWORK RESTORE v1.0 (build ${{ github.run_number }})
+          target_commitish: bs-network-restore
+          files: BS_NETWORK_RESTORE.apk
+          body: |
+            📡 **BS_NETWORK_RESTORE.apk** — à installer sur le téléphone (Android 8 ou plus).
+            Au premier lancement : autoriser la localisation, le téléphone (lecture de l'état du réseau) et les notifications.

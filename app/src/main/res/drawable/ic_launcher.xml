@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <!-- fond nuit -->
+    <path android:fillColor="#070B16" android:pathData="M24,1 A23,23 0 1,1 24,47 A23,23 0 1,1 24,1 Z" />
+    <path android:strokeColor="#1B2A4A" android:strokeWidth="1.2" android:fillColor="#00000000"
+        android:pathData="M24,6 A18,18 0 1,1 24,42 A18,18 0 1,1 24,6 Z" />
+    <!-- ondes -->
+    <path android:strokeColor="#00E5FF" android:strokeWidth="2.6" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M12,22 A14,14 0 0,1 36,22" />
+    <path android:strokeColor="#00E5FF" android:strokeWidth="2.6" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M16.5,25.5 A9,9 0 0,1 31.5,25.5" />
+    <!-- antenne -->
+    <path android:fillColor="#B6FF3B" android:pathData="M24,26 A3,3 0 1,1 23.99,26 Z" />
+    <path android:fillColor="#B6FF3B" android:pathData="M22.6,30 L25.4,30 L28,41 L20,41 Z" />
+    <!-- satellite -->
+    <path android:fillColor="#B6FF3B" android:pathData="M35,7 L39,11 L36.5,13.5 L32.5,9.5 Z" />
+    <path android:fillColor="#00E5FF" android:pathData="M31,6 L34,9 L32,11 L29,8 Z M37,12 L40,15 L38,17 L35,14 Z" />
+</vector>

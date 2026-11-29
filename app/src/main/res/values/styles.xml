@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nuit">#FF070B16</color>
+    <color name="cyan">#FF00E5FF</color>
+    <string name="app_name">BS NETWORK RESTORE</string>
+    <style name="Theme.BsNet" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nuit</item>
+        <item name="android:statusBarColor">@color/nuit</item>
+        <item name="android:navigationBarColor">@color/nuit</item>
+        <item name="android:colorAccent">@color/cyan</item>
+        <item name="android:colorPrimary">@color/cyan</item>
+        <item name="android:colorControlActivated">@color/cyan</item>
+    </style>
+</resources>

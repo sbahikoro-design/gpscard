@@ -49,36 +49,8 @@ class PostActivity : BaseActivity() {
             "L'application choisit le facteur toute seule. Il faut l'avoir rencontrée au moins une fois (pour sa clé de chiffrement).", 12f, Ui.MUTED), Ui.lp(this, top = 14))
     }
 
-    override fun onResume() {
-        super.onResume(); Hub.observe(observer); render()
-        val id = intent.getLongExtra(EXTRA_REQ, 0L)
-        if (id != 0L) { intent.removeExtra(EXTRA_REQ); askSend(id) }
-    }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i) }
+    override fun onResume() { super.onResume(); Hub.observe(observer); render() }
     override fun onPause() { super.onPause(); Hub.unobserve(observer) }
-
-    private fun askSend(id: Long) {
-        val p = SmsBridge.pending(this).firstOrNull { it.id == id } ?: return
-        AlertDialog.Builder(this).setTitle("🌉 SMS demandé par ${p.who}")
-            .setMessage("Vers : ${p.number}\n\n« ${p.text} »\n\nVotre appli SMS va s'ouvrir avec le message prêt : appuyez sur Envoyer.")
-            .setPositiveButton("Envoyer") { _, _ -> SmsBridge.sendPending(this, id) }
-            .setNegativeButton("Refuser") { _, _ -> SmsBridge.refusePending(this, id) }
-            .setNeutralButton("Plus tard", null).show()
-    }
-
-    private fun forward() {
-        val nums = SmsBridge.recentNumbers(this)
-        if (nums.isEmpty()) { Ui.toast(this, "Aucun SMS envoyé pour quelqu'un ces 3 derniers jours."); return }
-        AlertDialog.Builder(this).setTitle("Réponse reçue de quel numéro ?")
-            .setItems(nums.map { "${it.first}  (pour ${it.second})" }.toTypedArray()) { _, i ->
-                val e = android.widget.EditText(this).apply { hint = "Collez ou tapez la réponse reçue" }
-                AlertDialog.Builder(this).setTitle("Transmettre à ${nums[i].second}").setView(e)
-                    .setPositiveButton("Transmettre") { _, _ ->
-                        val t = e.text.toString().trim()
-                        if (t.isNotEmpty() && SmsBridge.forwardReply(this, nums[i].first, t)) Ui.toast(this, "Réponse transmise.")
-                    }.setNegativeButton("Annuler", null).show()
-            }.setNegativeButton("Annuler", null).show()
-    }
 
     private fun render() {
         stats.text = "🎒 Vous transportez ${Courier.carriedForOthers()} lettre(s) scellée(s) pour d'autres personnes.\n" +
@@ -138,8 +110,36 @@ class SmsActivity : BaseActivity() {
         root.addView(Ui.button(this, "Limite par jour…", Ui.GREY) { quota() }, Ui.lp(this, top = 8))
     }
 
-    override fun onResume() { super.onResume(); Hub.observe(observer); render() }
+    override fun onResume() {
+        super.onResume(); Hub.observe(observer); render()
+        val id = intent.getLongExtra(EXTRA_REQ, 0L)
+        if (id != 0L) { intent.removeExtra(EXTRA_REQ); askSend(id) }
+    }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i) }
     override fun onPause() { super.onPause(); Hub.unobserve(observer) }
+
+    private fun askSend(id: Long) {
+        val p = SmsBridge.pending(this).firstOrNull { it.id == id } ?: return
+        AlertDialog.Builder(this).setTitle("🌉 SMS demandé par ${p.who}")
+            .setMessage("Vers : ${p.number}\n\n« ${p.text} »\n\nVotre appli SMS va s'ouvrir avec le message prêt : appuyez sur Envoyer.")
+            .setPositiveButton("Envoyer") { _, _ -> SmsBridge.sendPending(this, id) }
+            .setNegativeButton("Refuser") { _, _ -> SmsBridge.refusePending(this, id) }
+            .setNeutralButton("Plus tard", null).show()
+    }
+
+    private fun forward() {
+        val nums = SmsBridge.recentNumbers(this)
+        if (nums.isEmpty()) { Ui.toast(this, "Aucun SMS envoyé pour quelqu'un ces 3 derniers jours."); return }
+        AlertDialog.Builder(this).setTitle("Réponse reçue de quel numéro ?")
+            .setItems(nums.map { "${it.first}  (pour ${it.second})" }.toTypedArray()) { _, i ->
+                val e = android.widget.EditText(this).apply { hint = "Collez ou tapez la réponse reçue" }
+                AlertDialog.Builder(this).setTitle("Transmettre à ${nums[i].second}").setView(e)
+                    .setPositiveButton("Transmettre") { _, _ ->
+                        val t = e.text.toString().trim()
+                        if (t.isNotEmpty() && SmsBridge.forwardReply(this, nums[i].first, t)) Ui.toast(this, "Réponse transmise.")
+                    }.setNegativeButton("Annuler", null).show()
+            }.setNegativeButton("Annuler", null).show()
+    }
 
     private fun render() {
         val on = SmsBridge.active(this)

@@ -33,6 +33,7 @@ class MainActivity : BaseActivity() {
     private lateinit var bBattery: Button
     private lateinit var sosBtn: Button
     private lateinit var bLock: Button
+    private lateinit var nets: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
     private val observer: () -> Unit = { render() }
     private val ticker = object : Runnable {
@@ -89,6 +90,10 @@ class MainActivity : BaseActivity() {
         row.addView(Ui.button(this, "🌐 Internet", Ui.BLUE) { startActivity(Intent(this, InternetActivity::class.java)) },
             LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { leftMargin = Ui.dp(this@MainActivity, 4) })
         root.addView(row, Ui.lp(this, top = 12))
+
+        // Réseaux d'échange
+        nets = Ui.vertical(this)
+        root.addView(nets)
 
         // Outils
         val tools = listOf(
@@ -151,6 +156,9 @@ class MainActivity : BaseActivity() {
         bAuto = Ui.button(this, "", Ui.GREY) { Prefs.setAutoJoin(this, !Prefs.autoJoin(this)); render() }
         root.addView(bAuto, Ui.lp(this, top = 10))
         root.addView(Ui.text(this, "Sur un même Wi-Fi, les téléphones BS CALLMagic se connectent automatiquement.", 12f, Ui.MUTED), Ui.lp(this, top = 2))
+        root.addView(Ui.button(this, "👑 Mode administrateur (réseaux d'échange)", Ui.GREY) {
+            startActivity(Intent(this, AdminActivity::class.java))
+        }, Ui.lp(this, top = 10))
         bLock = Ui.button(this, "", Ui.GREY) { toggleLock() }
         root.addView(bLock, Ui.lp(this, top = 10))
         root.addView(Ui.text(this, "Code (et empreinte) demandé à l'ouverture. Verrouillé, les notifications et la bulle ne montrent plus le contenu des messages.", 12f, Ui.MUTED), Ui.lp(this, top = 2))
@@ -208,6 +216,18 @@ class MainActivity : BaseActivity() {
         val unreadSalon = Hub.unreadBy[""] ?: 0
         salon.text = "💬 Salon" + (if (ps.isNotEmpty()) " (${ps.size})" else "") + (if (unreadSalon > 0) " · $unreadSalon 🔴" else "")
 
+        nets.removeAllViews()
+        val mine = Networks.mine()
+        if (mine.isNotEmpty()) {
+            nets.addView(Ui.text(this, "🛰 Mes réseaux", 18f, Ui.GOLD, true), Ui.lp(this, top = 18))
+            for (n in mine) {
+                val unread = Hub.unreadBy["net:${n.netId}"] ?: 0
+                val reach = n.members.count { m -> m.code != Hub.myCode() && Contacts.byId(m.id)?.let { Contacts.bestState(it) <= Access.AVAILABLE } == true }
+                nets.addView(Ui.button(this, "🛰 ${n.name}   ·   ${n.members.size} membres, $reach joignable(s)" + if (unread > 0) "   🔴 $unread" else "", Ui.GREEN) {
+                    startActivity(Intent(this, ChatActivity::class.java).putExtra(ChatActivity.EXTRA_TARGET, "net:${n.netId}"))
+                }, Ui.lp(this, top = 8))
+            }
+        }
         people.removeAllViews()
         val dir = Contacts.directory()
         if (dir.isEmpty()) people.addView(Ui.text(this,

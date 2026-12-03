@@ -38,6 +38,8 @@ class Envelope(
         const val SMS_RES = 6
         const val GEO = 7
         const val SOS_CANCEL = 8
+        const val NET_CERT = 9      // réseau d'échange : liste des membres signée par l'administrateur
+        const val NET_MSG = 10      // réseau d'échange : message chiffré pour chaque destinataire
 
         fun decode(b: ByteArray): Envelope {
             val d = DataInputStream(ByteArrayInputStream(b))
@@ -92,7 +94,7 @@ object Courier {
         val now = System.currentTimeMillis()
         val env = Envelope(id, kind, dest, destCode, Hub.myId, Hub.myCode(), now, now + (if (ttlMs > 0) ttlMs else ttlDays * DAY), 0, payload)
         synchronized(lock) { bag[env.id] = env }
-        if (kind == Envelope.SOS || dest == "*") synchronized(lock) { broadcastSeen.add(env.id) }
+        if (isBroadcast(env)) synchronized(lock) { broadcastSeen.add(env.id) }
         saveSoon()
         exec.execute { spread(env, null) }
         return env
@@ -106,6 +108,9 @@ object Courier {
         create(Envelope.MAIL, c.id, c.code, Identity.seal(pub, Identity.signedPack(inner, tmp), tmp), 7, key)
         return true
     }
+
+    /** Diffusion : tout le monde (« * ») ou tout un réseau (« #id »). */
+    fun isBroadcast(env: Envelope) = env.dest == "*" || env.dest.startsWith("#")
 
     fun receipt(env: Envelope, what: Int) {
         if (env.origin.isEmpty() || env.origin == Hub.myId) return
@@ -135,7 +140,7 @@ object Courier {
             for (x in dn) {
                 val e = bag[x]
                 if (e != null && e.origin != Hub.myId) { bag.remove(x); changed = true }
-                if (e != null && e.origin == Hub.myId && e.dest != "*") { bag.remove(x); changed = true }
+                if (e != null && e.origin == Hub.myId && !isBroadcast(e)) { bag.remove(x); changed = true }
                 done.add(x)
             }
             trimDone()
@@ -195,7 +200,7 @@ object Courier {
                 receipt(env, 1)
             return
         }
-        if (env.dest == "*") {
+        if (isBroadcast(env)) {
             val first = synchronized(lock) { broadcastSeen.add(env.id) }
             if (!first) return
             if (env.origin != me) deliver(env)
@@ -228,7 +233,7 @@ object Courier {
     /** Fait circuler une enveloppe : directement au destinataire s'il est là, sinon à tout le monde. */
     private fun spread(env: Envelope, from: Peer?) {
         val bytes = env.encode()
-        val direct = if (env.dest != "*") Hub.peerFor(env.dest)?.takeIf { it.transport != Proto.CHAIN } else null
+        val direct = if (!isBroadcast(env)) Hub.peerFor(env.dest)?.takeIf { it.transport != Proto.CHAIN } else null
         val targets = if (direct != null) listOf(direct) else Hub.readyPeers().distinctBy { it.deviceId }
         for (p in targets) {
             if (p === from || env.id in p.knownEnvelopes) continue
@@ -245,7 +250,10 @@ object Courier {
         if (!Relay.online || bytes.size > UPLINK_MAX) return
         if (env.origin != Hub.myId && !Prefs.shareInternet(c)) return
         synchronized(lock) { if (!uplinked.add(env.id)) return }
-        if (env.dest == "*") {
+        if (env.dest.startsWith("#")) {
+            // Passerelle Internet : chaque membre du réseau reçoit l'enveloppe dans sa boîte
+            for (code in Networks.memberCodes(env.dest.substring(1)).filter { it != Hub.myCode() }.take(80)) Relay.sendEnvelope(code, bytes)
+        } else if (env.dest == "*") {
             for (code in Contacts.codes().take(40)) Relay.sendEnvelope(code, bytes)
         } else if (env.destCode.isNotEmpty() && env.destCode != Hub.myCode()) {
             Relay.sendEnvelope(env.destCode, bytes)
@@ -276,6 +284,8 @@ object Courier {
                 Envelope.SMS_RES -> authentic(env, true)?.let { SmsBridge.onResult(env, it) }
                 Envelope.GEO -> authentic(env, env.dest != "*")?.let { Geo.onReceived(env, it) }
                 Envelope.SOS -> Sos.onAlert(env)
+                Envelope.NET_CERT -> Networks.onCert(env)
+                Envelope.NET_MSG -> Networks.onMsg(env)
                 Envelope.SOS_REPLY -> Sos.onReply(env)
                 Envelope.SOS_CANCEL -> Sos.onCancel(env)
             }

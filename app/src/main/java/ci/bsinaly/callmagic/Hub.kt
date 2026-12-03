@@ -53,7 +53,8 @@ data class Msg(
     val durationMs: Int = 0,
     val time: Long = System.currentTimeMillis(),
     val via: String = "",
-    val status: String = ""      // facteur : « confié au facteur », « livré »…
+    val status: String = "",     // facteur : « confié au facteur », « livré »…
+    val extra: String = ""       // réseau : « À : … · Cc : … »
 ) {
     companion object {
         const val K_TEXT = 0
@@ -65,6 +66,7 @@ data class Msg(
     /** Conversation : "" = salon, sinon l'autre personne. */
     val conv: String get() = when {
         to.isEmpty() -> ""
+        to.startsWith("net:") || to.startsWith("sms:") && mine -> to
         mine || kind == K_SYS -> to
         else -> originId
     }
@@ -80,14 +82,14 @@ data class Msg(
     fun toJson(): JSONObject = JSONObject().apply {
         put("k", key); put("m", mine); put("oi", originId); put("o", origin); put("to", to); put("t", text)
         put("kd", kind); put("fr", fileRef ?: ""); put("fn", fileName ?: ""); put("s", size); put("d", durationMs)
-        put("tm", time); put("v", via); put("st", status)
+        put("tm", time); put("v", via); put("st", status); put("x", extra)
     }
 }
 
 private fun msgFromJson(o: JSONObject) = Msg(
     o.optLong("k"), o.optBoolean("m"), o.optString("oi"), o.optString("o"), o.optString("to"), o.optString("t"),
     o.optInt("kd"), o.optString("fr").ifEmpty { null }, o.optString("fn").ifEmpty { null }, o.optLong("s", -1),
-    o.optInt("d"), o.optLong("tm"), o.optString("v"), o.optString("st")
+    o.optInt("d"), o.optLong("tm"), o.optString("v"), o.optString("st"), o.optString("x")
 )
 
 /**
@@ -162,6 +164,7 @@ object Hub {
         Prefs.raw(app).edit().putString("id", myId).apply()
         Contacts.init(app)
         Courier.init(app)
+        Networks.init(app)
         loadHistory()
         inited = true
     }
@@ -198,6 +201,10 @@ object Hub {
     }
 
     fun markRead(conv: String) { unreadBy.remove(conv); changed() }
+
+    /** Réseaux d'échange : message envoyé (affiché tout de suite) / reçu (une seule fois). */
+    fun addNetLocal(m: Msg) { seen.add(m.key); addLocal(m) }
+    fun deliverNet(m: Msg) { if (seen.add(m.key)) incoming(m) }
 
     private fun progress(t: String?) = main.post { progressText = t; for (o in observers.toList()) o() }
 

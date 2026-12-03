@@ -112,6 +112,14 @@ object Interphone : TextToSpeech.OnInitListener {
     fun announce(ctx: Context, m: Msg) {
         if (!Prefs.interphone(ctx) || Hub.call != Hub.Call.IDLE || VoiceRecorder.recording) return
         if (Lock.isLocked(ctx) && !Prefs.simpleMode(ctx)) { speak("Nouveau message."); return }
+        if (m.conv.startsWith("net:")) {
+            val net = Networks.get(m.conv.removePrefix("net:"))?.name ?: "réseau"
+            when (m.kind) {
+                Msg.K_TEXT -> speak("Réseau $net. ${m.origin} dit : ${m.text}")
+                Msg.K_VOICE -> m.fileRef?.let { speak("Réseau $net. Message vocal de ${m.origin}"); play(it) }
+            }
+            return
+        }
         val priv = m.to.isNotEmpty()
         when (m.kind) {
             Msg.K_TEXT -> speak(if (priv) "Message privé de ${m.origin} : ${m.text}" else "${m.origin} dit : ${m.text}")

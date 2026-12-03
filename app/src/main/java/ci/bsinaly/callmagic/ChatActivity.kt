@@ -46,7 +46,14 @@ class ChatActivity : BaseActivity() {
 
     private val isSalon get() = target.isEmpty()
     private val isSms get() = target.startsWith("sms:")
-    private fun contact(): Contact? = if (isSalon || isSms) null else People.contactFor(target)
+    private val isNet get() = target.startsWith("net:")
+    private val netId get() = target.removePrefix("net:")
+    private fun contact(): Contact? = if (isSalon || isSms || isNet) null else People.contactFor(target)
+
+    // Réseau : destinataires (À) et copies (Cc) — vides = tout le réseau
+    private var toCodes: List<String> = emptyList()
+    private var ccCodes: List<String> = emptyList()
+    private lateinit var recipBar: Button
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,7 +126,7 @@ class ChatActivity : BaseActivity() {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    VoiceRecorder.finish(this)?.let { r -> withTarget { Hub.sendVoice(r.file, r.durationMs, target) } }
+                    VoiceRecorder.finish(this)?.let { r -> sendVoiceTo(r) }
                     talk.background = Ui.rounded(Ui.BLUE, d(24).toFloat())
                     onProgress(Hub.progressText)
                     true
@@ -130,12 +137,14 @@ class ChatActivity : BaseActivity() {
         inputRow.addView(talk, LinearLayout.LayoutParams(d(46), d(46)).apply { leftMargin = d(6) })
         inputRow.addView(Ui.iconButton(this, "➤", Ui.GREEN) { sendText() },
             LinearLayout.LayoutParams(d(46), d(46)).apply { leftMargin = d(6) })
+        recipBar = Ui.button(this, "", Ui.CARD) { chooseRecipients() }.apply { textSize = 13f; minHeight = d(40) }
+        root.addView(recipBar, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).apply { setMargins(d(10), d(4), d(10), 0) })
         root.addView(inputRow, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         root.addView(Ui.center(Ui.text(this, "Maintenez 🎙 pour envoyer un message vocal", 11f, Ui.MUTED)),
             LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).apply { bottomMargin = d(6) })
 
         VoiceRecorder.onMax = {
-            VoiceRecorder.finish(this)?.let { r -> withTarget { Hub.sendVoice(r.file, r.durationMs, target) } }
+            VoiceRecorder.finish(this)?.let { r -> sendVoiceTo(r) }
             talk.background = Ui.rounded(Ui.BLUE, d(24).toFloat())
         }
         if (intent?.getBooleanExtra(EXTRA_PICK_FILE, false) == true) root.post { pickFile() }
@@ -180,8 +189,22 @@ class ChatActivity : BaseActivity() {
 
     private fun render() {
         val ps = Hub.readyPeers()
-        Ui.show(btnCall, !isSms); Ui.show(btnFile, !isSms); Ui.show(talk, !isSms)
-        if (isSms) {
+        Ui.show(btnCall, !isSms); Ui.show(btnFile, !isSms && !isNet); Ui.show(talk, !isSms)
+        Ui.show(recipBar, isNet)
+        if (isNet) {
+            val cert = Networks.get(netId)
+            titleView.text = "🛰 " + (cert?.name ?: "Réseau")
+            val others = cert?.members?.filter { it.code != Hub.myCode() } ?: emptyList()
+            val reach = others.count { m -> Contacts.byId(m.id)?.let { Contacts.bestState(it) <= Access.AVAILABLE } == true }
+            subtitle.text = "${others.size + 1} membres · $reach joignable(s) maintenant · touchez pour voir"
+            input.hint = "Message au réseau…"
+            recipBar.text = "👥 " + (if (cert != null) Networks.header(cert, toCodes, ccCodes) else "") + "   ›"
+            Ui.show(infoBox, cert == null || !cert.has(Hub.myCode()))
+            if (cert == null || !cert.has(Hub.myCode())) {
+                infoText.text = "Vous ne faites pas (ou plus) partie de ce réseau."
+                infoButtons.removeAllViews()
+            }
+        } else if (isSms) {
             val num = target.removePrefix("sms:")
             titleView.text = "📱 $num"
             val b = SmsBridge.bridges().firstOrNull { it.id == Prefs.lastBridge(this) }
@@ -268,7 +291,8 @@ class ChatActivity : BaseActivity() {
             setPadding(d(12), d(8), d(12), d(6))
         }
         val maxW = (resources.displayMetrics.widthPixels * 0.78).toInt()
-        if (!m.mine && isSalon) box.addView(Ui.text(this, m.origin, 12f, Ui.GOLD, true))
+        if (!m.mine && (isSalon || isNet)) box.addView(Ui.text(this, m.origin, 12f, Ui.GOLD, true))
+        if (m.extra.isNotEmpty()) box.addView(Ui.text(this, m.extra, 11f, Ui.MUTED).apply { maxWidth = maxW })
         val body = when (m.kind) {
             Msg.K_VOICE -> "🎤 Message vocal · ${m.durationMs / 1000} s\n▶ Toucher pour écouter"
             Msg.K_FILE -> "📄 ${m.fileName}\n${FileStore.size(m.size)} · " + (if (m.mine) "envoyé" else "reçu — toucher pour ouvrir")
@@ -320,10 +344,12 @@ class ChatActivity : BaseActivity() {
         if (t.isEmpty()) return
         input.setText("")
         if (isSms) { People.sendSmsVia(this, target.removePrefix("sms:"), t) {}; return }
+        if (isNet) { Networks.send(netId, toCodes, ccCodes, t, null, 0)?.let { Ui.toast(this, it) }; return }
         withTarget { Hub.sendText(t, target) }
     }
 
     private fun headerInfo() {
+        if (isNet) { members(); return }
         if (!isSalon) { contact()?.let { People.showActions(this, it) { render() } }; return }
         val ps = Hub.readyPeers()
         if (ps.isEmpty()) return
@@ -346,8 +372,65 @@ class ChatActivity : BaseActivity() {
                 .setItems(arrayOf("📞 Appel vocal", "🎥 Appel vidéo")) { _, i -> People.call(this, c, i == 1) }
                 .setNegativeButton("Annuler", null).show()
         }
-        if (isSalon) People.pick(this, "Qui appeler ?", pick)
+        if (isNet) {
+            val ms = netContacts()
+            if (ms.isEmpty()) { Ui.toast(this, "Aucun autre membre."); return }
+            AlertDialog.Builder(this).setTitle("Appeler un membre")
+                .setItems(ms.map { "${People.stateIcon(it)} ${it.name}\n      ${Contacts.access(it).firstOrNull()?.label ?: "⚫ hors de portée"}" }.toTypedArray()) { _, i -> pick(ms[i]) }
+                .setNegativeButton("Annuler", null).show()
+        } else if (isSalon) People.pick(this, "Qui appeler ?", pick)
         else contact()?.let(pick)
+    }
+
+    // ------------------------------------------------------------------ réseau d'échange
+
+    private fun sendVoiceTo(r: VoiceRecorder.Recorded) {
+        if (isNet) Networks.send(netId, toCodes, ccCodes, null, r.file, r.durationMs)?.let { Ui.toast(this, it) }
+        else withTarget { Hub.sendVoice(r.file, r.durationMs, target) }
+    }
+
+    /** Membres du réseau (sauf moi) sous forme de contacts joignables. */
+    private fun netContacts(): List<Contact> {
+        val cert = Networks.get(netId) ?: return emptyList()
+        return cert.members.filter { it.code != Hub.myCode() }.map { m ->
+            Contacts.byId(m.id) ?: Contact(m.id, m.name, m.code, pub = android.util.Base64.encodeToString(m.pub, android.util.Base64.NO_WRAP), saved = false)
+        }
+    }
+
+    private fun members() {
+        val cert = Networks.get(netId) ?: return
+        val ms = netContacts()
+        val labels = ms.map { c ->
+            val role = if (cert.memberById(c.id)?.role == 1) " 👑" else ""
+            "${People.stateIcon(c)} ${c.name}$role\n      ${Contacts.access(c).firstOrNull()?.label ?: "⚫ hors de portée — le facteur transmettra"}"
+        }
+        AlertDialog.Builder(this).setTitle("🛰 ${cert.name} — ${cert.members.size} membres")
+            .setItems(labels.toTypedArray()) { _, i -> People.showActions(this, ms[i]) { render() } }
+            .setNegativeButton("Fermer", null).show()
+    }
+
+    /** Choix des destinataires (À) puis des personnes en copie (Cc). */
+    private fun chooseRecipients() {
+        val cert = Networks.get(netId) ?: return
+        val ms = cert.members.filter { it.code != Hub.myCode() }
+        if (ms.isEmpty()) return
+        val names = ms.map { it.name }.toTypedArray()
+        val toSel = BooleanArray(ms.size) { ms[it].code in toCodes }
+        AlertDialog.Builder(this).setTitle("À : qui ? (rien coché = tout le réseau)")
+            .setMultiChoiceItems(names, toSel) { _, i, v -> toSel[i] = v }
+            .setPositiveButton("Suivant : copies") { _, _ ->
+                val to = ms.filterIndexed { i, _ -> toSel[i] }.map { it.code }
+                val rest = ms.filter { it.code !in to }
+                if (to.isEmpty() || rest.isEmpty()) { toCodes = to; ccCodes = emptyList(); render(); return@setPositiveButton }
+                val ccSel = BooleanArray(rest.size) { rest[it].code in ccCodes }
+                AlertDialog.Builder(this).setTitle("Mettre en copie (Cc)")
+                    .setMultiChoiceItems(rest.map { it.name }.toTypedArray(), ccSel) { _, i, v -> ccSel[i] = v }
+                    .setPositiveButton("OK") { _, _ ->
+                        toCodes = to; ccCodes = rest.filterIndexed { i, _ -> ccSel[i] }.map { it.code }; render()
+                    }.setNegativeButton("Aucune copie") { _, _ -> toCodes = to; ccCodes = emptyList(); render() }.show()
+            }
+            .setNeutralButton("Tout le réseau") { _, _ -> toCodes = emptyList(); ccCodes = emptyList(); render() }
+            .setNegativeButton("Annuler", null).show()
     }
 
     private fun pickFile() {

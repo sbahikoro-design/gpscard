@@ -143,6 +143,24 @@ object Contacts {
         save()
     }
 
+    /** Membre d'un réseau : ajouté aux contacts (avec sa clé) pour être joignable par tous les moyens. */
+    fun ensureMember(id: String, name: String, code: String, pub: ByteArray) {
+        var added = false
+        synchronized(list) {
+            val c = list.firstOrNull { it.id == id } ?: list.firstOrNull { it.code == code && it.id.isEmpty() }
+            if (c == null) {
+                list.add(Contact(id, name, code, pub = android.util.Base64.encodeToString(pub, android.util.Base64.NO_WRAP)))
+                added = true
+            } else {
+                c.id = id; c.code = code
+                if (c.pub.isEmpty()) c.pub = android.util.Base64.encodeToString(pub, android.util.Base64.NO_WRAP)
+                if (c.name.isBlank()) c.name = name
+            }
+        }
+        save()
+        if (added) Relay.watch(code)
+    }
+
     fun rename(c: Contact, name: String) { if (name.isNotBlank()) { c.name = name.trim(); save() } }
 
     fun remove(c: Contact) { synchronized(list) { list.remove(c) }; save() }

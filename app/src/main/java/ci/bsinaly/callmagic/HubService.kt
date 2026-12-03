@@ -262,7 +262,8 @@ class HubService : Service(), Hub.Events {
         }
         val b = builder(CH_MSG)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle((if (conv.isEmpty()) "Salon · " else "🔒 ") + m.origin.ifBlank { "BS CALLMagic" })
+            .setContentTitle((if (conv.isEmpty()) "Salon · " else if (conv.startsWith("net:")) "🛰 ${Networks.get(conv.removePrefix("net:"))?.name ?: "Réseau"} · " else "🔒 ") +
+                m.origin.ifBlank { "BS CALLMagic" })
             .setContentText(m.summary())
             .setStyle(Notification.BigTextStyle().bigText(m.summary()))
             .setAutoCancel(true)

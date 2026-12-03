@@ -212,12 +212,9 @@ object Networks {
 
     private fun apply(cert: NetCert, announce: Boolean) {
         val me = Hub.myCode()
-        var old: NetCert? = null
-        synchronized(certs) {
-            old = certs[cert.netId]
-            if (old != null && old.version >= cert.version) return
-            certs[cert.netId] = cert
-        }
+        val old: NetCert? = synchronized(certs) { certs[cert.netId] }
+        if (old != null && old.version >= cert.version) return
+        synchronized(certs) { certs[cert.netId] = cert }
         save()
         // Tous les membres deviennent des contacts : on peut les joindre par tous les moyens
         if (cert.has(me)) for (m in cert.members) if (m.code != me) Contacts.ensureMember(m.id, m.name, m.code, m.pub)

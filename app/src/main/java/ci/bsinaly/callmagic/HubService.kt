@@ -387,14 +387,14 @@ class HubService : Service(), Hub.Events {
     }
 
     private var simpleId = 100
-    fun notifySimple(title: String, text: String) {
+    fun notifySimple(title: String, text: String, open: Intent? = null) {
         val b = builder(CH_MSG)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setAutoCancel(true)
-            .setContentIntent(activityPi(90, Intent(this, MainActivity::class.java)))
+            .setContentIntent(activityPi(90 + simpleId, open ?: Intent(this, MainActivity::class.java)))
         try { nm.notify(simpleId++, b.build()) } catch (_: Exception) {}
         if (simpleId > 140) simpleId = 100
     }

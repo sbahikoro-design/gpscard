@@ -49,8 +49,36 @@ class PostActivity : BaseActivity() {
             "L'application choisit le facteur toute seule. Il faut l'avoir rencontrée au moins une fois (pour sa clé de chiffrement).", 12f, Ui.MUTED), Ui.lp(this, top = 14))
     }
 
-    override fun onResume() { super.onResume(); Hub.observe(observer); render() }
+    override fun onResume() {
+        super.onResume(); Hub.observe(observer); render()
+        val id = intent.getLongExtra(EXTRA_REQ, 0L)
+        if (id != 0L) { intent.removeExtra(EXTRA_REQ); askSend(id) }
+    }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i) }
     override fun onPause() { super.onPause(); Hub.unobserve(observer) }
+
+    private fun askSend(id: Long) {
+        val p = SmsBridge.pending(this).firstOrNull { it.id == id } ?: return
+        AlertDialog.Builder(this).setTitle("🌉 SMS demandé par ${p.who}")
+            .setMessage("Vers : ${p.number}\n\n« ${p.text} »\n\nVotre appli SMS va s'ouvrir avec le message prêt : appuyez sur Envoyer.")
+            .setPositiveButton("Envoyer") { _, _ -> SmsBridge.sendPending(this, id) }
+            .setNegativeButton("Refuser") { _, _ -> SmsBridge.refusePending(this, id) }
+            .setNeutralButton("Plus tard", null).show()
+    }
+
+    private fun forward() {
+        val nums = SmsBridge.recentNumbers(this)
+        if (nums.isEmpty()) { Ui.toast(this, "Aucun SMS envoyé pour quelqu'un ces 3 derniers jours."); return }
+        AlertDialog.Builder(this).setTitle("Réponse reçue de quel numéro ?")
+            .setItems(nums.map { "${it.first}  (pour ${it.second})" }.toTypedArray()) { _, i ->
+                val e = android.widget.EditText(this).apply { hint = "Collez ou tapez la réponse reçue" }
+                AlertDialog.Builder(this).setTitle("Transmettre à ${nums[i].second}").setView(e)
+                    .setPositiveButton("Transmettre") { _, _ ->
+                        val t = e.text.toString().trim()
+                        if (t.isNotEmpty() && SmsBridge.forwardReply(this, nums[i].first, t)) Ui.toast(this, "Réponse transmise.")
+                    }.setNegativeButton("Annuler", null).show()
+            }.setNegativeButton("Annuler", null).show()
+    }
 
     private fun render() {
         stats.text = "🎒 Vous transportez ${Courier.carriedForOthers()} lettre(s) scellée(s) pour d'autres personnes.\n" +
@@ -76,7 +104,9 @@ class PostActivity : BaseActivity() {
 // ====================================================================== 🌉 Pont SMS
 
 class SmsActivity : BaseActivity() {
+    companion object { const val EXTRA_REQ = "req" }
     private lateinit var bBridge: Button
+    private lateinit var reqs: LinearLayout
     private lateinit var info: TextView
     private lateinit var convs: LinearLayout
     private val observer: () -> Unit = { render() }
@@ -103,6 +133,8 @@ class SmsActivity : BaseActivity() {
         root.addView(bBridge, Ui.lp(this, top = 8))
         info = Ui.text(this, "", 13f, Ui.TEXT)
         root.addView(info, Ui.lp(this, top = 6))
+        reqs = Ui.vertical(this)
+        root.addView(reqs)
         root.addView(Ui.button(this, "Limite par jour…", Ui.GREY) { quota() }, Ui.lp(this, top = 8))
     }
 
@@ -114,7 +146,15 @@ class SmsActivity : BaseActivity() {
         bBridge.text = "🌉 Ce téléphone est un pont : " + if (on) "ACTIVÉ" else "désactivé"
         bBridge.background = Ui.rounded(if (on) Ui.GREEN else Ui.GREY, Ui.dp(this, 12).toFloat())
         info.text = "Limite : ${Prefs.smsQuota(this)} SMS / jour · reste ${SmsBridge.remainingToday(this)} aujourd'hui.\n" +
-            "Ponts connus : " + SmsBridge.bridges().joinToString(", ") { it.name }.ifEmpty { "aucun pour l'instant" }
+            "Ponts connus : " + SmsBridge.bridges().joinToString(", ") { it.name }.ifEmpty { "aucun pour l'instant" } +
+            if (on && SmsBridge.manual(this)) "\nMode avec confirmation : à chaque demande, une notification ; vous touchez, votre appli SMS s'ouvre, vous appuyez sur Envoyer." else ""
+        reqs.removeAllViews()
+        if (on && SmsBridge.manual(this)) {
+            val ps = SmsBridge.pending(this)
+            if (ps.isNotEmpty()) reqs.addView(Ui.text(this, "Demandes en attente", 16f, Ui.GOLD, true), Ui.lp(this, top = 12))
+            for (p in ps) reqs.addView(Ui.button(this, "📩 ${p.who} → ${p.number} : « ${p.text.take(40)} »", Ui.GREEN) { askSend(p.id) }, Ui.lp(this, top = 6))
+            reqs.addView(Ui.button(this, "↩  Transmettre une réponse SMS reçue", Ui.GREY) { forward() }, Ui.lp(this, top = 10))
+        }
         convs.removeAllViews()
         val keys = Hub.history.filter { it.conv.startsWith("sms:") }.map { it.conv }.distinct().reversed()
         if (keys.isEmpty()) convs.addView(Ui.text(this, "Aucune pour l'instant.", 14f, Ui.MUTED), Ui.lp(this, top = 6))
@@ -129,11 +169,12 @@ class SmsActivity : BaseActivity() {
     private fun toggleBridge() {
         if (SmsBridge.active(this)) { Prefs.setSmsBridge(this, false); render(); return }
         if (!BuildConfig.SMS) {
-            AlertDialog.Builder(this).setTitle("Édition « Pont SMS » nécessaire")
-                .setMessage("Pour que Google Play Protect accepte l'application, l'édition normale ne demande aucune autorisation SMS. " +
-                    "Elle peut quand même envoyer des SMS PAR un pont.\n\nPour que CE téléphone devienne un pont, installez l'édition " +
-                    "« BS_CALLMagic_PontSMS.apk » (même application, vos messages sont gardés).")
-                .setPositiveButton("OK", null).show()
+            AlertDialog.Builder(this).setTitle("Devenir un pont SMS")
+                .setMessage("Quand quelqu'un vous demande d'envoyer un SMS, vous recevez une notification. Vous touchez : votre appli SMS " +
+                    "s'ouvre avec le message prêt, vous appuyez sur Envoyer. Rien ne part sans votre accord.\n\n" +
+                    "Les réponses : vous pouvez les transmettre avec « Transmettre une réponse SMS reçue ».")
+                .setPositiveButton("Activer") { _, _ -> Prefs.setSmsBridge(this, true); render(); Ui.toast(this, "Pont activé.") }
+                .setNegativeButton("Annuler", null).show()
             return
         }
         needPerms(listOf("android.permission.SEND_SMS", "android.permission.RECEIVE_SMS")) {

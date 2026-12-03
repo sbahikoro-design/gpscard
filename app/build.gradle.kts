@@ -11,8 +11,8 @@ android {
         applicationId = "ci.bsinaly.callmagic"
         minSdk = 21
         targetSdk = 34
-        versionCode = 61
-        versionName = "6.1"
+        versionCode = 62
+        versionName = "6.2"
     }
 
     buildFeatures {

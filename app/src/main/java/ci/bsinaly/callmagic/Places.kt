@@ -359,11 +359,73 @@ object Geo {
 // ====================================================================== pont SMS
 
 object SmsBridge {
-    /** Seule l'édition « Pont SMS » peut envoyer des SMS elle-même. */
+    /** Envoi automatique : seulement l'édition avec autorisation SMS. */
     fun canSend(c: Context) = BuildConfig.SMS && (Build.VERSION.SDK_INT < 23 ||
         c.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED)
 
-    fun active(c: Context) = Prefs.smsBridge(c) && canSend(c)
+    /** Sans autorisation SMS, le pont fonctionne « avec confirmation » : l'appli SMS s'ouvre, on appuie sur Envoyer. */
+    fun manual(c: Context) = !canSend(c)
+
+    fun active(c: Context) = Prefs.smsBridge(c)
+
+    // ---- demandes en attente (pont avec confirmation)
+    class Pending(val id: Long, val number: String, val text: String, val who: String, val origin: String, val code: String, val pub: String, val t: Long)
+
+    fun pending(c: Context): List<Pending> {
+        val a = try { org.json.JSONArray(Prefs.raw(c).getString("sms_pending", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+        val now = System.currentTimeMillis()
+        return (0 until a.length()).map { a.getJSONObject(it) }
+            .map { Pending(it.getLong("id"), it.getString("n"), it.getString("x"), it.getString("w"), it.getString("o"), it.optString("c"), it.optString("p"), it.getLong("t")) }
+            .filter { now - it.t < 72 * 3600_000L }
+    }
+
+    private fun savePending(c: Context, l: List<Pending>) {
+        val a = org.json.JSONArray()
+        for (p in l.takeLast(50)) a.put(JSONObject().put("id", p.id).put("n", p.number).put("x", p.text).put("w", p.who).put("o", p.origin).put("c", p.code).put("p", p.pub).put("t", p.t))
+        Prefs.raw(c).edit().putString("sms_pending", a.toString()).apply()
+    }
+
+    /** Le propriétaire du pont confirme : l'appli SMS s'ouvre avec le message prêt. */
+    fun sendPending(c: android.app.Activity, id: Long) {
+        val all = pending(c)
+        val p = all.firstOrNull { it.id == id } ?: run { Ui.toast(c, "Demande déjà traitée ou expirée."); return }
+        if (remainingToday(c) <= 0) { Ui.toast(c, "Limite du jour atteinte."); return }
+        try {
+            c.startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + p.number))
+                .putExtra("sms_body", "[${p.who} via BS CALLMagic] ${p.text}"))
+        } catch (_: Exception) { Ui.toast(c, "Aucune application SMS trouvée."); return }
+        use(c)
+        val pub = p.pub.takeIf { it.isNotEmpty() }?.let { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
+        rememberReply(c, p.number, p.origin, p.code, p.who, pub)
+        reply(p.origin, p.code, pub, p.number, "", kind = 0, ref = p.id)
+        savePending(c, all.filter { it.id != id })
+        Hub.changed()
+    }
+
+    fun refusePending(c: Context, id: Long) {
+        val all = pending(c)
+        val p = all.firstOrNull { it.id == id } ?: return
+        val pub = p.pub.takeIf { it.isNotEmpty() }?.let { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
+        reply(p.origin, p.code, pub, p.number, "refusé par le pont", kind = 0, ref = p.id)
+        savePending(c, all.filter { it.id != id })
+        Hub.changed()
+    }
+
+    /** Le pont transmet à la main une réponse SMS reçue. */
+    fun forwardReply(c: Context, number: String, body: String): Boolean {
+        val o = try { JSONObject(Prefs.raw(c).getString("sms_map", "{}")) } catch (_: Exception) { return false }
+        val m = o.optJSONObject(digits(number)) ?: return false
+        val pub = m.optString("pub").takeIf { it.isNotEmpty() }?.let { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
+        reply(m.getString("id"), m.optString("code"), pub, number, body, kind = 1, ref = 0L)
+        return true
+    }
+
+    /** Numéros auxquels le pont a envoyé un SMS récemment (pour transmettre leurs réponses). */
+    fun recentNumbers(c: Context): List<Pair<String, String>> {
+        val o = try { JSONObject(Prefs.raw(c).getString("sms_map", "{}")) } catch (_: Exception) { return emptyList() }
+        val now = System.currentTimeMillis()
+        return o.keys().asSequence().mapNotNull { k -> o.optJSONObject(k)?.takeIf { now - it.optLong("t") < 72 * 3600_000L }?.let { k to it.optString("name") } }.toList()
+    }
 
     fun digits(n: String) = n.filter { it.isDigit() }.takeLast(10)
 
@@ -402,6 +464,18 @@ object SmsBridge {
         val d = DataInputStream(ByteArrayInputStream(plain))
         val number = d.getStr(); val text = d.getStr(); val who = d.getStr()
         val pub = if (d.available() > 4) d.getBytes(1000) else Contacts.byId(env.origin)?.pubKey()
+        if (active(c) && manual(c) && remainingToday(c) > 0) {
+            val pubS = if (pub != null) android.util.Base64.encodeToString(pub, android.util.Base64.NO_WRAP) else ""
+            val all = pending(c)
+            if (all.none { it.id == env.id }) savePending(c, all + Pending(env.id, number, text, who, env.origin, env.originCode, pubS, System.currentTimeMillis()))
+            Hub.main.post {
+                HubService.instance?.notifySimple("🌉 $who demande un SMS",
+                    "Vers $number : « ${text.take(80)} »\nTouchez pour l'envoyer (votre appli SMS s'ouvre, appuyez sur Envoyer).",
+                    Intent(c, SmsActivity::class.java).putExtra(SmsActivity.EXTRA_REQ, env.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Hub.changed()
+            }
+            return
+        }
         val status = when {
             !active(c) -> "refusé : le pont est désactivé"
             remainingToday(c) <= 0 -> "refusé : quota du jour atteint"

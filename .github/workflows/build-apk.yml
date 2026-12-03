@@ -57,9 +57,8 @@ jobs:
 
       - name: Compilation
         run: |
-          gradle assembleStandardRelease assemblePontRelease --no-daemon
-          cp app/build/outputs/apk/standard/release/app-standard-release.apk BS_CALLMagic.apk
-          cp app/build/outputs/apk/pont/release/app-pont-release.apk BS_CALLMagic_PontSMS.apk
+          gradle assemblePontRelease --no-daemon
+          cp app/build/outputs/apk/pont/release/app-pont-release.apk BS_CALLMagic.apk
 
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.signed == 'true'
@@ -67,7 +66,6 @@ jobs:
           name: BS_CALLMagic-apk
           path: |
             BS_CALLMagic.apk
-            BS_CALLMagic_PontSMS.apk
 
       - name: Effacer la clé
         if: always()
@@ -77,10 +75,9 @@ jobs:
         if: steps.key.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bs-callmagic-v6.0
-          name: BS CALLMagic v6.0
+          tag_name: bs-callmagic-v6.1
+          name: BS CALLMagic v6.1
           target_commitish: bs-callmagic
           files: |
             BS_CALLMagic.apk
-            BS_CALLMagic_PontSMS.apk
-          body: v6.0 — mode administrateur et réseaux d'échange (membres choisis par l'administrateur, messages chiffrés pour chaque destinataire, À / Cc, relais Bluetooth et Wi-Fi par intermédiaires, passerelle Internet). Plus toute la sécurité de la v5. Mise à jour directe par-dessus la v5. BS_CALLMagic.apk = édition normale ; BS_CALLMagic_PontSMS.apk = téléphones pont SMS.
+          body: v6.1 — une seule application pour tous. Chaque téléphone peut devenir pont SMS depuis l'appli (Outils › Pont SMS) ; l'autorisation SMS n'est demandée qu'à ce moment-là. Contient tout de la v6.0 (mode administrateur, réseaux d'échange, À / Cc, relais, passerelle Internet). Mise à jour directe par-dessus la v5 / v6.

@@ -80,4 +80,4 @@ jobs:
           target_commitish: bs-callmagic
           files: |
             BS_CALLMagic.apk
-          body: v6.2 — une seule application, sans autorisation SMS (acceptée par Google Play Protect). Chaque téléphone peut devenir pont SMS depuis l'appli : à chaque demande, une notification, l'appli SMS s'ouvre avec le message prêt, on appuie sur Envoyer. Contient tout de la v6 (mode administrateur, réseaux d'échange, À / Cc, relais, passerelle Internet).
+          body: v6.2 — une seule application, sans autorisation SMS (acceptée par Google Play Protect). Chaque téléphone peut devenir pont SMS depuis l'appli ; à chaque demande une notification arrive, l'appli SMS s'ouvre avec le message prêt et on appuie sur Envoyer. Contient tout de la v6 (mode administrateur, réseaux d'échange, À / Cc, relais, passerelle Internet).

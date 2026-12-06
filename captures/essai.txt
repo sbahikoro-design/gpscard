@@ -1,0 +1,24 @@
+  enabled: true
+  state: ON
+  time since enabled: 00:01:47.274
+  12-06 18:55:54  Enabled  due to SYSTEM_BOOT by android
+  12-06 18:56:16  Enabled  due to APPLICATION_REQUEST by android
+  ConnectionState: STATE_DISCONNECTED
+  State: ON
+  A2dpOffloadEnabled: false
+Enabled Profile Services:
+  HidDeviceService
+  HidHostService
+AdapterState:
+ rec[0]: time=12-06 18:55:55.797 processed=OffState org=OffState dest=TurningBleOnState what=3(0x3) BLE_TURN_ON
+ rec[1]: time=12-06 18:55:55.936 processed=TurningBleOnState org=TurningBleOnState dest=BleOnState what=7(0x7) BLE_STARTED
+ rec[2]: time=12-06 18:55:55.944 processed=BleOnState org=BleOnState dest=TurningOnState what=1(0x1) USER_TURN_ON
+ rec[3]: time=12-06 18:55:56.218 processed=TurningOnState org=TurningOnState dest=OnState what=5(0x5) BREDR_STARTED
+curState=OnState
+  mA2dpOffloadEnabled: false
+      PlayState: PlaybackState {state=0, position=0, buffered position=0, speed=0.0, updated=67230, actions=2409991, custom actions=[Action:mName='Rewind 10 seconds, mIcon=2131234345, mExtras=null, Action:mName='Fast forward 30 second, mIcon=2131234125, mExtras=null, Action:mName='Skip to next episode, mIcon=2131234405, mExtras=null], active item id=-1, error=null}
+    BTAudio Playback State change Event:
+    // activityResuming(com.bsinaly.bsbtremote)
+    // activityResuming(com.bsinaly.bsbtremote)
+Events injected: 900
+## Network stats: elapsed time=34560ms (0ms mobile, 0ms wifi, 34560ms not connected)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="game" android:enabled="true" android:icon="@drawable/ic_launcher"
+        android:shortcutShortLabel="@string/game" android:shortcutLongLabel="@string/gamelong">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.bsinaly.bsbtremote" android:targetClass="com.bsinaly.bsbtremote.MainActivity">
+            <extra android:name="open" android:value="game" />
+        </intent>
+    </shortcut>
+</shortcuts>

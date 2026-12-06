@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game">Game Pad</string>
+    <string name="gamelong">Ouvrir la manette de jeu</string>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg</item>
+        <item name="android:colorAccent">#FF3D81</item>
+        <item name="android:statusBarColor">#1A1026</item>
+        <item name="android:navigationBarColor">#1A1026</item>
+        <item name="android:colorBackground">#1A1026</item>
+    </style>
+</resources>

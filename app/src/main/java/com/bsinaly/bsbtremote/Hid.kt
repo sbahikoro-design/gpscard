@@ -213,7 +213,7 @@ object Hid {
         if (enter) { pause(250); tapNow(0x28, 0) }
     } }
     /** Attend avant les commandes suivantes (menus qui s'ouvrent). */
-    fun wait(ms: Long) = tx.execute { pause(ms) }
+    fun delay(ms: Long) = tx.execute { pause(ms) }
 
     private var lastKeys: List<Int> = emptyList()
     private var lastMask = 0

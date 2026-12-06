@@ -20,7 +20,7 @@ object Voice {
         }
         Regex("^(?:cherche|recherche|chercher|ouvre|ouvrir|lance|mets)\\s+(?!pause|le son|plus|moins|fin)(.+)").find(s)?.let {
             val t = phrase.trim().split(Regex("\\s+"), 2).getOrElse(1) { "" }
-            if (Hid.isPc) { Hid.act("home"); Hid.wait(900) } else { Hid.act("search"); Hid.wait(1800) }
+            if (Hid.isPc) { Hid.act("home"); Hid.delay(900) } else { Hid.act("search"); Hid.delay(1800) }
             Hid.text(t, true); return "Je cherche : $t"
         }
         val sound = has("son", "volume")

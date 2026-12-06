@@ -44,6 +44,13 @@ jobs:
         with:
           name: captures
           path: shots
+      - name: Captures d'écran dans le dépôt (pour la page d'accueil)
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          mkdir -p captures && for f in shots/*.png; do convert "$f" -resize 900x900 "captures/$(basename "$f" .png).jpg"; done
+          (cat shots/bt.txt; tail -4 shots/monkey.txt) > captures/essai.txt
+          git config user.name "BSINALY" && git config user.email "sbahikoro-design@users.noreply.github.com"
+          git add captures && git commit -qm "Captures de l'essai automatique" && git push -q || true
       - name: Publication
         uses: softprops/action-gh-release@v2
         with:

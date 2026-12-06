@@ -3,6 +3,7 @@ mkdir -p shots; K=com.bsinaly.bsbtremote
 adb install -g BS_BT_REMOTE.apk
 adb shell svc bluetooth enable; sleep 5
 adb logcat -c
+adb shell settings put secure immersive_mode_confirmations confirmed
 go(){ adb shell am start -W -n $K/.MainActivity --es open $1 >/dev/null; sleep 3; adb exec-out screencap -p > shots/$1.png; }
 for s in connexion croix souris clavier plus; do go $s; done
 go game

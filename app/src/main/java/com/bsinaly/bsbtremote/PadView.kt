@@ -52,10 +52,10 @@ class PadView(c: Context) : View(c) {
         val q = .48f // largeur / hauteur approchée : écart horizontal en fraction de largeur
         return listOf(Ctl("A", T.BTN, cx, cy + o, r, C.MINT), Ctl("B", T.BTN, cx + o * q, cy, r, C.PINK), Ctl("X", T.BTN, cx - o * q, cy, r, C.SKY), Ctl("Y", T.BTN, cx, cy - o, r, C.AMBER))
     }
-    private fun sys(y: Float) = listOf(Ctl("SELECT", T.PILL, .42f, y, .06f), Ctl("BS", T.BTN, .5f, y, .06f, C.PINK), Ctl("START", T.PILL, .58f, y, .06f))
+    private fun sys(y: Float) = listOf(Ctl("SELECT", T.PILL, .40f, y, .06f), Ctl("BS", T.BTN, .5f, y, .06f, C.PINK), Ctl("START", T.PILL, .60f, y, .06f))
     private fun defaults() = when (model) {
         "Course" -> listOf(Ctl("L2", T.PEDAL, .13f, .66f, .25f, C.AMBER), Ctl("R2", T.PEDAL, .87f, .66f, .25f, C.MINT), Ctl("L1", T.PILL, .13f, .24f, .085f), Ctl("R1", T.PILL, .87f, .24f, .085f),
-            Ctl("DPAD", T.DPAD, .34f, .70f, .20f)) + face(.66f, .66f, .155f, .085f) + sys(.32f)
+            Ctl("DPAD", T.DPAD, .355f, .70f, .20f)) + face(.63f, .66f, .155f, .085f) + sys(.32f)
         "Tir" -> listOf(Ctl("LS", T.STICK, .17f, .64f, .23f), Ctl("L2", T.PILL, .10f, .10f, .085f, C.AMBER), Ctl("L1", T.PILL, .10f, .29f, .085f), Ctl("R1", T.PILL, .90f, .12f, .085f),
             Ctl("R2", T.BTN, .88f, .46f, .13f, C.PINK), Ctl("A", T.BTN, .92f, .82f, .09f, C.MINT), Ctl("B", T.BTN, .81f, .85f, .085f, C.PINK), Ctl("X", T.BTN, .76f, .20f, .075f, C.SKY),
             Ctl("Y", T.BTN, .34f, .86f, .075f, C.AMBER), Ctl("L3", T.BTN, .31f, .42f, .065f), Ctl("DPAD", T.DPAD, .43f, .70f, .14f)) + sys(.26f)

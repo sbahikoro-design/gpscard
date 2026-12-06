@@ -26,6 +26,7 @@ class GameActivity : Activity(), SensorEventListener {
         super.onCreate(b)
         Hid.init(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         val f = FrameLayout(this)
         pad = PadView(this).apply { onSel = { menu() }; tiltOn = model == "Course" }
         pad.addOnLayoutChangeListener { v, _, _, r, bt, _, _, _, _ ->

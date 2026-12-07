@@ -1,0 +1,67 @@
+name: Compiler BS COMPRESS
+
+on:
+  push:
+    branches: [bs-compress]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilation de l'APK
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk BS_COMPRESS.apk
+      - name: Vidéos d'essai
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          A=app/src/androidTest/assets; mkdir -p $A
+          ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=30 -f lavfi -i sine=440 -t 10 -vf noise=alls=12:allf=t -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v 14M -c:a aac -ac 2 $A/paysage.mp4
+          ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=60 -f lavfi -i sine=440 -t 6 -vf noise=alls=12:allf=t -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v 14M -c:a aac -ac 2 t.mp4
+          ffmpeg -v error -display_rotation 90 -i t.mp4 -c copy $A/portrait.mp4
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Essai sur un téléphone Android simulé
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb logcat -c
+            gradle connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.x=1 > test.log 2>&1 && echo OK > resultat.txt || echo ECHEC > resultat.txt
+            tail -60 test.log
+            adb logcat -d -s BSTEST:I TestRunner:I AndroidRuntime:E | tail -120
+            adb pull /sdcard/Pictures/bs_ecran.png ecran.png || true
+            grep -q OK resultat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai
+          path: |
+            ecran.png
+            BS_COMPRESS.apk
+            app/build/reports/androidTests/**
+      - name: Publication (lien de téléchargement direct)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bs-compress-v1.0.${{ github.run_number }}
+          name: BS COMPRESS v1.0 (build ${{ github.run_number }})
+          target_commitish: bs-compress
+          files: BS_COMPRESS.apk
+          body: |
+            📱 **BS_COMPRESS.apk** — réduit la taille des vidéos (Android 8 ou plus).

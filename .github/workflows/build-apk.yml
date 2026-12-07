@@ -47,6 +47,7 @@ jobs:
             tail -60 test.log
             adb logcat -d -s BSTEST:I TestRunner:I AndroidRuntime:E | tail -120
             adb pull /sdcard/Pictures/bs_ecran.png ecran.png || true
+            ffmpeg -v error -y -i ecran.png -vf scale=480:-1 -q:v 6 ecran.jpg && echo "IMGDEBUT" && base64 -w 0 ecran.jpg && echo && echo "IMGFIN" || true
             grep -q OK resultat.txt
       - uses: actions/upload-artifact@v4
         if: always()

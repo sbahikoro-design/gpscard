@@ -47,7 +47,9 @@ object Engine {
     fun hasHevc(): Boolean = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { c: MediaCodecInfo ->
         c.isEncoder && c.supportedTypes.any { it.equals("video/hevc", true) } &&
             (if (Build.VERSION.SDK_INT >= 29) c.isHardwareAccelerated
-            else !c.name.startsWith("OMX.google.") && !c.name.startsWith("c2.android."))
+            else !c.name.startsWith("OMX.google.") && !c.name.startsWith("c2.android.")) &&
+            // Doit gérer le Full HD, sinon l'image serait réduite en silence
+            try { c.getCapabilitiesForType("video/hevc").videoCapabilities.isSizeSupported(1920, 1080) } catch (_: Exception) { false }
     }
 
     fun probe(ctx: Context, uri: Uri): Info {
@@ -196,11 +198,13 @@ object Engine {
             if (over) return
             val max = settings.limitMo * 1_000_000L
             if (max > 0 && out.length() > max) {
-                if (tries < 4) {
+                if (tries < 6) {
                     val sec = info.durationMs / 1000.0
                     val real = (out.length() * 8 / sec - info.audioBps).coerceAtLeast(1.0)
                     val want = (max * 0.92 * 8 / sec - info.audioBps).coerceAtLeast(60_000.0)
-                    attempt(p.copy(bitrate = (p.bitrate * want / real).toInt().coerceAtLeast(60_000)))
+                    // Au-delà du 1er réessai, baisser le débit ne suffit plus : on réduit aussi l'image
+                    val k = if (tries >= 2 && minOf(p.w, p.h) > 240) 0.7 else 1.0
+                    attempt(p.copy(w = even(p.w * k), h = even(p.h * k), bitrate = (p.bitrate * want / real).toInt().coerceAtLeast(60_000)))
                 } else end("Impossible de passer sous ${settings.limitMo} Mo : vidéo trop longue pour ce plafond.")
                 return
             }

@@ -31,7 +31,8 @@ class EngineTest {
         assertTrue("son conservé", o.audioBps > 0)
         val p = Engine.plan(info, s)
         assertEquals("sens de l'image", info.h > info.w, o.h > o.w)
-        assertEquals(p.w.toDouble(), o.w.toDouble(), 16.0)
+        // L'encodeur HEVC du simulateur est limité à 512 px ; plafond serré : taille d'image libre
+        if (!s.hevc && s.limitMo > 10) assertEquals(p.w.toDouble(), o.w.toDouble(), 16.0)
         return Triple(info, o, out)
     }
 

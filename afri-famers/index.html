@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AFRI FAMERS ERP</title>
+<meta name="description" content="AFRI FAMERS ERP — application de gestion (BSINALY)">
+<meta name="theme-color" content="#1B5E20">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AFRI FAMERS">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root{--vert:#1B5E20;--vert2:#2E7D32;--clair:#AED581}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--vert);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff;
+       padding-top:env(safe-area-inset-top)}
+  #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+          gap:18px;background:var(--vert);color:#fff;z-index:10;transition:opacity .4s}
+  #splash.hide{opacity:0;pointer-events:none}
+  #splash img{width:108px;height:108px;border-radius:24px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  #splash h1{font-size:1.35rem;letter-spacing:.06em}
+  .barre{width:160px;height:4px;background:rgba(255,255,255,.2);border-radius:4px;overflow:hidden}
+  .barre::after{content:"";display:block;width:40%;height:100%;background:var(--clair);animation:c 1.1s infinite ease-in-out}
+  @keyframes c{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+  #splash small{opacity:.7;font-size:.75rem}
+  #hors{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+        gap:14px;background:var(--vert);color:#fff;text-align:center;padding:24px;z-index:20}
+  #hors.on{display:flex}
+  button{font:inherit;border:0;border-radius:10px;padding:12px 20px;font-weight:600;cursor:pointer}
+  .b1{background:var(--clair);color:var(--vert)}
+  .b2{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
+  #installer{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;display:none;
+             box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  #secours{display:none;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="splash">
+  <img src="icons/icon-512.png" alt="">
+  <h1>AFRI FAMERS ERP</h1>
+  <div class="barre"></div>
+  <small>Chargement…</small>
+  <button id="secours" class="b2">Ouvrir dans le navigateur</button>
+</div>
+
+<div id="hors">
+  <img src="icons/icon-192.png" alt="" style="width:80px;border-radius:18px">
+  <h2>Pas de connexion Internet</h2>
+  <p>AFRI FAMERS ERP a besoin d'Internet pour accéder aux données.<br>Vérifiez votre réseau puis réessayez.</p>
+  <button class="b1" onclick="location.reload()">Réessayer</button>
+</div>
+
+<iframe id="app" title="AFRI FAMERS ERP"
+  allow="geolocation; camera; microphone; clipboard-read; clipboard-write; fullscreen"
+  allowfullscreen></iframe>
+
+<button id="installer" class="b1">📲 Installer l'application</button>
+
+<script>
+  // Adresse du déploiement Apps Script (à mettre à jour si vous redéployez avec un nouvel ID)
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbyevK1_jzq20MIU781pAmaTfoFECMmFrjBty2m1lUj-PZTISQWpzy4itY3e2TI1rqg/exec";
+
+  const frame = document.getElementById("app");
+  const splash = document.getElementById("splash");
+  const hors = document.getElementById("hors");
+  const secours = document.getElementById("secours");
+
+  function charger(){
+    if(!navigator.onLine){ hors.classList.add("on"); return; }
+    hors.classList.remove("on");
+    // Transmet les paramètres éventuels (?page=…) à l'application
+    frame.src = GAS_URL + location.search;
+  }
+  frame.addEventListener("load", () => splash.classList.add("hide"));
+  // Si le chargement est long, proposer l'ouverture directe
+  setTimeout(() => { if(!splash.classList.contains("hide")) secours.style.display = "inline-block"; }, 12000);
+  secours.onclick = () => { location.href = GAS_URL; };
+
+  window.addEventListener("offline", () => hors.classList.add("on"));
+  window.addEventListener("online", () => { if(hors.classList.contains("on")) charger(); });
+
+  // Bouton d'installation (Android / Chrome / Edge)
+  let invite;
+  const btn = document.getElementById("installer");
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); invite = e; btn.style.display = "block"; });
+  btn.onclick = async () => { if(!invite) return; invite.prompt(); await invite.userChoice; invite = null; btn.style.display = "none"; };
+  window.addEventListener("appinstalled", () => btn.style.display = "none");
+
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js").catch(console.warn);
+  }
+  charger();
+</script>
+</body>
+</html>

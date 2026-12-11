@@ -1,0 +1,43 @@
+name: Compiler l'APK Contre-vérification BPA DRNO
+
+on:
+  push:
+    branches: [contre-verif-bpa-drno]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compilation
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk Contre_Verification_BPA_DRNO.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Contre_Verification_BPA_DRNO-apk
+          path: Contre_Verification_BPA_DRNO.apk
+
+      - name: Publication (lien de téléchargement direct)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: contre-verif-bpa-drno-v1.0.${{ github.run_number }}
+          name: Contre-vérification BPA DRNO v1.0 (build ${{ github.run_number }})
+          target_commitish: contre-verif-bpa-drno
+          files: Contre_Verification_BPA_DRNO.apk
+          body: Contre-vérification téléphonique de l'enquête BPA Anacarde 2026 — DR Nord-Ouest. Installer Contre_Verification_BPA_DRNO.apk.

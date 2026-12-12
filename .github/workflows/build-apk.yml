@@ -1,0 +1,64 @@
+name: Compiler l'APK Mont Denguélé
+
+on:
+  push:
+    branches: [mont-denguele]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compilation de l'APK
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk MONT_DENGUELE.apk
+
+      - name: Paquet PWA (à héberger en HTTPS)
+        run: cd pwa && zip -r ../MONT_DENGUELE_PWA.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MONT_DENGUELE
+          path: |
+            MONT_DENGUELE.apk
+            MONT_DENGUELE_PWA.zip
+
+      - name: Publication (version numérotée)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mont-denguele-v1.0.${{ github.run_number }}
+          name: Ascension du mont Denguélé v1.0 (build ${{ github.run_number }})
+          target_commitish: mont-denguele
+          files: |
+            MONT_DENGUELE.apk
+            MONT_DENGUELE_PWA.zip
+          make_latest: false
+          body: Jeu 3D Ascension du mont Denguélé — installer MONT_DENGUELE.apk (Android) ; MONT_DENGUELE_PWA.zip = version PWA.
+
+      - name: Publication (lien fixe toujours à jour)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mont-denguele-apk
+          name: Ascension du mont Denguélé — dernière version
+          target_commitish: mont-denguele
+          files: |
+            MONT_DENGUELE.apk
+            MONT_DENGUELE_PWA.zip
+          overwrite_files: true
+          make_latest: false
+          body: Lien fixe vers la dernière version du jeu (mise à jour à chaque compilation).

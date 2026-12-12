@@ -550,7 +550,8 @@ function buildBees(){[0.405,0.68].forEach(t=>{const i=idxT(t),p=sidePt(i,6.5),h=
   const cr=new THREE.Mesh(crownGeo,MT('#4d5a24',0.9));cr.scale.set(2.2,1.9,2.2);cr.position.set(p.x,h+5.2,p.z);cr.castShadow=true;scene.add(cr);
   const hive=new THREE.Mesh(sphereGeo,MT('#8a6a2e',0.8));hive.scale.set(0.42,0.6,0.42);hive.position.set(p.x+0.6,h+3.4,p.z);hive.castShadow=true;scene.add(hive);addCol(p.x,p.z,0.7);
   const NB=60,geo=new THREE.BufferGeometry(),pos=new Float32Array(NB*3);geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  const pm=new THREE.PointsMaterial({color:lin('#1c160c'),size:0.09,sizeAttenuation:true});const pts=new THREE.Points(geo,pm);pts.frustumCulled=false;scene.add(pts);
+  const bc=document.createElement('canvas');bc.width=bc.height=32;const bx=bc.getContext('2d');bx.fillStyle='#e3a92a';bx.beginPath();bx.ellipse(16,16,12,8,0,0,7);bx.fill();bx.fillStyle='#1a1208';bx.fillRect(11,8,4,16);bx.fillRect(19,9,3,14);const btx=new THREE.CanvasTexture(bc);btx.encoding=THREE.sRGBEncoding;
+  const pm=new THREE.PointsMaterial({map:btx,size:0.07,sizeAttenuation:true,alphaTest:0.5});const pts=new THREE.Points(geo,pm);pts.frustumCulled=false;scene.add(pts);
   const prm=[];for(let k=0;k<NB;k++)prm.push([1+R()*3,1+R()*3,R()*6.3,0.4+R()*0.8]);
   bees.push({hx:hive.position.x,hy:hive.position.y,hz:hive.position.z,c:hive.position.clone(),pos,geo,prm,aggro:false,warn:0});});}
 

@@ -537,7 +537,7 @@ function buildSnakes(){SNAKE_T.forEach((t,k)=>{const cobra=k%3===1,g=new THREE.G
   for(let j=0;j<N;j++){const r=j===0?0.105:0.09*(1-j/N)+0.022;const m=new THREE.Mesh(sphereGeo,MT(j%3===0?c2:c1,0.55));m.scale.set(r,r*0.85,j===0?r*1.35:r);m.castShadow=true;g.add(m);segs.push({m,r});}
   const head=segs[0].m;const em=MT('#e9c43a',0.3);[-1,1].forEach(s=>{const e=new THREE.Mesh(sphereGeo,em);e.scale.set(0.22,0.22,0.22);e.position.set(0.55*s,0.35,0.55);head.add(e);});
   scene.add(g);const s={g,segs,cobra,cx:PX[i],cz:PZ[i],nx:-tn.z,nz:tn.x,tx:tn.x,tz:tn.z,t:(R()-0.5)*8,dir:R()<0.5?-1:1,amp:6,ph:R()*6,trail:[],cd:0,hcd:0,rise:0,active:true};
-  const hx=s.cx+s.nx*s.t,hz=s.cz+s.nz*s.t;for(let j=0;j<80;j++)s.trail.push({x:hx-s.nx*s.dir*j*0.05,z:hz-s.nz*s.dir*j*0.05});snakes.push(s);});}
+  const hx=s.cx+s.nx*s.t,hz=s.cz+s.nz*s.t;for(let j=0;j<80;j++)s.trail.push({x:hx-s.nx*s.dir*j*0.05,z:hz-s.nz*s.dir*j*0.05});placeSegs(s);snakes.push(s);});}
 function placeSegs(s){let acc=0,ti=0;const tr=s.trail,sp=0.125;
  for(let k=0;k<s.segs.length;k++){const want=k*sp;let x=tr[tr.length-1].x,z=tr[tr.length-1].z;
   while(ti<tr.length-1){const a=tr[ti],b=tr[ti+1],L=Math.hypot(b.x-a.x,b.z-a.z);if(acc+L>=want){const f=L>0?(want-acc)/L:0;x=a.x+(b.x-a.x)*f;z=a.z+(b.z-a.z)*f;break;}acc+=L;ti++;}

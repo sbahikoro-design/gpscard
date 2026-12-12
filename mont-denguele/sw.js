@@ -1,5 +1,5 @@
 // Service worker Ascension du mont Denguélé — tout le jeu fonctionne hors ligne
-const CACHE = "mont-denguele-v2";
+const CACHE = "mont-denguele-v3";
 const FICHIERS = [
   "./", "./index.html", "./manifest.webmanifest", "./three.min.js", "./kpandae.mp3",
   "./fonts/anton.woff2", "./fonts/inter-400.woff2", "./fonts/inter-600.woff2", "./fonts/inter-800.woff2",

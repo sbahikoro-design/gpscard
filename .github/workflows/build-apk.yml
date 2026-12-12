@@ -1,0 +1,55 @@
+name: Compiler l'APK BS Aqua Race
+
+on:
+  push:
+    branches: [bs-aqua-race]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compilation
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk BS_AQUA_RACE.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BS_AQUA_RACE-apk
+          path: BS_AQUA_RACE.apk
+
+      - name: Publication (version numérotée)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bs-aqua-race-v1.0.${{ github.run_number }}
+          name: BS Aqua Race v1.0 (build ${{ github.run_number }})
+          target_commitish: bs-aqua-race
+          files: BS_AQUA_RACE.apk
+          make_latest: false
+          body: Jeu de course de bateaux 3D BS Aqua Race — installer BS_AQUA_RACE.apk.
+
+      - name: Publication (lien fixe toujours à jour)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bs-aqua-race
+          name: BS Aqua Race — dernière version
+          target_commitish: bs-aqua-race
+          files: BS_AQUA_RACE.apk
+          overwrite_files: true
+          make_latest: false
+          body: Lien fixe vers la dernière version de BS Aqua Race (mise à jour à chaque compilation).

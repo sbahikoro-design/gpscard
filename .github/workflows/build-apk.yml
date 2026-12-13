@@ -1,0 +1,36 @@
+name: Compiler BSIPTV
+
+on:
+  push:
+    branches: [bsiptv]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Compilation de l'APK
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk BSIPTV_v14.apk
+      - name: Publication (lien de téléchargement direct)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bsiptv-v14.0.${{ github.run_number }}
+          name: BSIPTV v14.0 (build ${{ github.run_number }})
+          target_commitish: bsiptv
+          files: BSIPTV_v14.apk
+          body: |
+            📺 **BSIPTV_v14.apk** — s'installe par-dessus la v13.3 (favoris conservés).
+            Nouveau : liste de zapping pendant la lecture, films classés par genre, son des films (décodeur FFmpeg).

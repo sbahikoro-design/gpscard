@@ -71,8 +71,10 @@ def check(entry):
     if not ok and why != "lien YouTube (illisible)":
         ok, dt2, why = probe(url, opts)  # 2e essai
         dt = dt2
-    if not ok and "[Geo-blocked]" in name and "403" in why:
-        return True, 99, "gardée (bloquée hors d'Afrique)"
+    if not ok and ("403" in why or "timed out" in why or "ne répond pas" in why):
+        # Accès refusé ou silence depuis les USA : souvent une chaîne réservée à
+        # l'Afrique. Gardée, marquée ⚠, après les chaînes confirmées.
+        return True, 1000 + dt, "à confirmer depuis l'Afrique"
     return ok, dt, why
 
 
@@ -92,12 +94,17 @@ def main(path):
         f.write("#EXTM3U\n")
         for cc, items in groups.items():
             for dt, ext, opts, url in sorted(items, key=lambda x: x[0]):
+                if dt >= 1000 and not ext.endswith(" ⚠"):
+                    ext += " ⚠"
                 f.write(ext + "\n" + "".join(o + "\n" for o in opts) + url + "\n")
     kept = sum(len(v) for v in groups.values())
-    lines = [f"Test de lecture des chaînes africaines : {kept} chaînes qui marchent gardées, "
-             f"{len(dead)} retirées (sur {len(entries)}).", ""]
+    doubt = sum(1 for v in groups.values() for x in v if x[0] >= 1000)
+    lines = [f"Test de lecture des chaînes africaines : {kept - doubt} confirmées, "
+             f"{doubt} à confirmer depuis l'Afrique (⚠), {len(dead)} mortes retirées (sur {len(entries)}).", ""]
     order = ["af", "ci", "sn", "ml", "bf", "gn", "bj", "tg", "ne", "gh", "ng", "cm", "cd", "cg", "ga"]
-    lines.append("Par pays : " + ", ".join(f"{cc} {len(groups[cc])}" for cc in order if cc in groups))
+    lines.append("Par pays (confirmées + ⚠) : " + ", ".join(
+        f"{cc} {sum(1 for x in groups[cc] if x[0] < 1000)}+{sum(1 for x in groups[cc] if x[0] >= 1000)}"
+        for cc in order if cc in groups))
     print("\n".join(lines))
     for cc, n, why in dead:
         print(f"  ✗ [{cc}] {n}  —  {why}")

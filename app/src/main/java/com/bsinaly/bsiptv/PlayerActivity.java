@@ -54,7 +54,7 @@ public class PlayerActivity extends Activity {
             {30000, 60000, 1500, 4000},
             {50000, 120000, 2500, 6000}};
     /** Au-delà, une chaîne qui charge toujours est considérée en panne → lien de secours. */
-    private static final long START_TIMEOUT_MS = 20000;
+    private static final long START_TIMEOUT_MS = 15000;
     private static final long ZAP_AUTO_HIDE_MS = 12000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());

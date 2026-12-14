@@ -2,10 +2,10 @@
 Lecteur de chaînes TV en direct (IPTV) pour téléphone et Android TV — 5 736 chaînes gratuites + vos listes M3U / Xtream.
 
 ## v14.3
-- **Test de lecture réel** à chaque compilation (`tools/check_streams.py`, ffprobe) : seules les chaînes africaines qui envoient vraiment image ou son sont gardées, rangées de la plus rapide à la plus lente.
+- **Test de lecture réel** à chaque compilation (`tools/check_streams.py`, ffprobe) : seules les chaînes africaines qui envoient vraiment image ou son sont confirmées, rangées de la plus rapide à la plus lente ; celles qui refusent l'accès ou ne répondent pas depuis les USA (souvent réservées à l'Afrique) sont gardées après, marquées ⚠ ; les liens morts (404, domaine inexistant, données invalides) sont retirés.
 - **🌍 Panafricaines** : Africa 24, Africanews, TV5Monde Africa, Trace Africa / Urban / Gospel, VOA Africa, Nolly Africa, AfroLand… ; Trace Ivoire en Côte d'Ivoire, Trace Naija au Nigeria.
 - Liste africaine complète iptv-org (tous les fichiers pays) + Free-TV ; en-têtes exigés par certains serveurs conservés (agent, page d'origine).
-- **Démarrage plus rapide** (lecture dès 1 à 2,5 s reçues), **lien de secours automatique** si une chaîne ne répond pas en 20 s, **reconnexion** automatique en cas de coupure.
+- **Démarrage plus rapide** (lecture dès 1 à 2,5 s reçues), **lien de secours automatique** si une chaîne ne répond pas en 15 s, **reconnexion** automatique en cas de coupure.
 
 ## v14.2
 - **Barre de commandes** dans le lecteur : barre de progression (avec tampon chargé), temps écoulé / durée, « ● DIRECT » pour revenir au direct, ⏪ 10 s / ⏯ / 10 s ⏩, volume − / + avec pourcentage, muet, format d'image (Ajusté, Remplir, Étiré, 16:9, 4:3 — mémorisé), piste audio, liste des chaînes, favori.

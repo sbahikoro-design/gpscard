@@ -12,7 +12,7 @@ android {
         applicationId = "com.bsinaly.bsiptv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 23
+        versionCode = 24
         versionName = "14.3"
     }
     signingConfigs {

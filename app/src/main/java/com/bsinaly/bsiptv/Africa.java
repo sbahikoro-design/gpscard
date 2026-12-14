@@ -33,7 +33,11 @@ public final class Africa {
         for (String[] r : NAMES) MAP.put(r[0], r[1]);
     }
 
+    /** Pseudo-pays des chaînes panafricaines (Africa 24, Africanews, Trace Africa…). */
+    public static final String PAN = "af";
+
     public static boolean isAfrican(String cc) {
+        if (PAN.equals(cc)) return true;
         return cc != null && MAP.containsKey(cc);
     }
 
@@ -45,10 +49,11 @@ public final class Africa {
         int dot = id.lastIndexOf('.');
         if (dot < 0 || dot == id.length() - 1) return null;
         String cc = id.substring(dot + 1).toLowerCase(Locale.ROOT);
-        return isAfrican(cc) ? cc : null;
+        return isAfrican(cc) && !PAN.equals(cc) ? cc : null;
     }
 
     public static String label(String cc) {
+        if (PAN.equals(cc)) return "🌍 Panafricaines";
         return flag(cc) + " " + MAP.get(cc);
     }
 

@@ -1,73 +1,112 @@
 #!/usr/bin/env python3
-"""Retire de la liste africaine les liens vraiment morts, avant la compilation.
+"""Vrai test de lecture des chaînes africaines, avant chaque compilation.
 
-Prudent : on ne retire que les échecs certains (nom de domaine inexistant,
-connexion refusée, 404 / 410). Les refus 401 / 403 / 451, les lenteurs et les
-erreurs serveur passagères sont gardés : beaucoup de chaînes africaines ne
-s'ouvrent que depuis l'Afrique (blocage géographique) et marcheront sur le
-téléphone même si le serveur de compilation (aux États-Unis) est refusé.
+Chaque lien est ouvert avec ffprobe (comme le lecteur de l'appli) : on ne garde
+que les chaînes qui envoient réellement une piste vidéo ou audio. Les chaînes
+gardées sont rangées de la plus rapide à la plus lente dans chaque pays.
+Exception : une chaîne marquée [Geo-blocked] qui répond « 403 interdit » est
+gardée, car elle peut marcher depuis l'Afrique (le serveur de test est aux USA).
 """
+import collections
 import concurrent.futures as cf
 import os
-import socket
+import re
+import subprocess
 import sys
-import urllib.error
-import urllib.request
+import time
 
 UA = "VLC/3.0.20 LibVLC/3.0.20"
-DEAD_HTTP = {400, 404, 410}
+TIMEOUT = 25
 
 
-def check(url, tries=2):
-    last = "?"
-    for _ in range(tries):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                r.read(2048)
-                return True, str(r.status)
-        except urllib.error.HTTPError as e:
-            if e.code in DEAD_HTTP:
-                return False, f"HTTP {e.code}"
-            return True, f"HTTP {e.code} (gardé)"
-        except urllib.error.URLError as e:
-            reason = e.reason
-            if isinstance(reason, socket.gaierror):
-                return False, "domaine inexistant"
-            if isinstance(reason, ConnectionRefusedError):
-                last = "connexion refusée"
-                continue
-            last = f"{type(reason).__name__} (gardé)"
-        except Exception as e:  # lenteur, coupure, certificat… : on garde
-            last = f"{type(e).__name__} (gardé)"
-    return last != "connexion refusée", last
+def parse(path):
+    lines = open(path, encoding="utf-8").read().split("\n")
+    out, i = [], 0
+    while i < len(lines):
+        if lines[i].startswith("#EXTINF"):
+            ext, opts, j = lines[i], [], i + 1
+            while j < len(lines) and (lines[j].startswith("#") or not lines[j].strip()):
+                if lines[j].startswith("#EXTVLCOPT:"):
+                    opts.append(lines[j].strip())
+                j += 1
+            if j < len(lines):
+                out.append((ext, opts, lines[j].strip()))
+            i = j + 1
+        else:
+            i += 1
+    return out
+
+
+def probe(url, opts):
+    ua, ref = UA, None
+    for o in opts:
+        if o.startswith("#EXTVLCOPT:http-user-agent="):
+            ua = o.split("=", 1)[1]
+        elif o.startswith("#EXTVLCOPT:http-referrer="):
+            ref = o.split("=", 1)[1]
+    cmd = ["ffprobe", "-v", "error", "-hide_banner", "-rw_timeout", "15000000",
+           "-user_agent", ua]
+    if ref:
+        cmd += ["-headers", f"Referer: {ref}\r\n"]
+    cmd += ["-show_entries", "stream=codec_type", "-of", "csv=p=0", "-i", url]
+    t0 = time.time()
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT)
+        dt = time.time() - t0
+        types = set(r.stdout.split())
+        if "video" in types or "audio" in types:
+            return True, dt, "ok"
+        err = (r.stderr.strip().splitlines() or ["aucune piste"])[-1][:90]
+        return False, dt, err
+    except subprocess.TimeoutExpired:
+        return False, TIMEOUT, "ne répond pas"
+
+
+def check(entry):
+    ext, opts, url = entry
+    name = ext.rsplit(",", 1)[-1]
+    if "Ⓨ" in name or "youtube.com" in url or "youtu.be" in url:
+        return False, 0, "lien YouTube (illisible)"
+    ok, dt, why = probe(url, opts)
+    if not ok and why != "lien YouTube (illisible)":
+        ok, dt2, why = probe(url, opts)  # 2e essai
+        dt = dt2
+    if not ok and "[Geo-blocked]" in name and "403" in why:
+        return True, 99, "gardée (bloquée hors d'Afrique)"
+    return ok, dt, why
 
 
 def main(path):
-    lines = open(path, encoding="utf-8").read().split("\n")
-    entries, i = [], 0
-    while i < len(lines):
-        if lines[i].startswith("#EXTINF") and i + 1 < len(lines):
-            entries.append((lines[i], lines[i + 1].strip()))
-            i += 2
+    entries = parse(path)
+    with cf.ThreadPoolExecutor(24) as ex:
+        res = list(ex.map(check, entries))
+    groups = collections.OrderedDict()
+    dead = []
+    for (ext, opts, url), (ok, dt, why) in zip(entries, res):
+        cc = (re.search(r"AFR:(\w+)", ext) or [None, "?"])[1]
+        if ok:
+            groups.setdefault(cc, []).append((dt, ext, opts, url))
         else:
-            i += 1
-    with cf.ThreadPoolExecutor(48) as ex:
-        results = list(ex.map(lambda e: check(e[1]), entries))
-    kept = [e for e, (ok, _) in zip(entries, results) if ok]
-    dead = [(e, why) for e, (ok, why) in zip(entries, results) if not ok]
+            dead.append((cc, ext.rsplit(",", 1)[-1], why))
     with open(path, "w", encoding="utf-8") as f:
-        f.write("#EXTM3U\n" + "\n".join(a + "\n" + u for a, u in kept) + "\n")
-    msg = f"Chaînes africaines : {len(kept)} gardées, {len(dead)} liens morts retirés (sur {len(entries)})."
-    print(msg)
-    for (a, u), why in dead:
-        print(f"  ✗ {a.rsplit(',', 1)[-1]}  —  {why}")
+        f.write("#EXTM3U\n")
+        for cc, items in groups.items():
+            for dt, ext, opts, url in sorted(items, key=lambda x: x[0]):
+                f.write(ext + "\n" + "".join(o + "\n" for o in opts) + url + "\n")
+    kept = sum(len(v) for v in groups.values())
+    lines = [f"Test de lecture des chaînes africaines : {kept} chaînes qui marchent gardées, "
+             f"{len(dead)} retirées (sur {len(entries)}).", ""]
+    order = ["af", "ci", "sn", "ml", "bf", "gn", "bj", "tg", "ne", "gh", "ng", "cm", "cd", "cg", "ga"]
+    lines.append("Par pays : " + ", ".join(f"{cc} {len(groups[cc])}" for cc in order if cc in groups))
+    print("\n".join(lines))
+    for cc, n, why in dead:
+        print(f"  ✗ [{cc}] {n}  —  {why}")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as s:
-            s.write(msg + "\n")
+            s.write("\n".join(lines) + "\n")
     with open("stream_check.txt", "w", encoding="utf-8") as f:
-        f.write(msg + "\n")
+        f.write("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

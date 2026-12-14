@@ -49,9 +49,12 @@ import java.util.Locale;
 public class PlayerActivity extends Activity {
     /** min, max, avant lecture, après coupure (ms) — Normal / Élevé / Maximum */
     private static final int[][] BUFFER = {
-            {15000, 30000, 2500, 5000},
-            {30000, 60000, 5000, 10000},
-            {60000, 120000, 7500, 15000}};
+            // Démarrage rapide : la lecture commence dès 1 à 2,5 s de vidéo reçue
+            {15000, 30000, 1000, 2500},
+            {30000, 60000, 1500, 4000},
+            {50000, 120000, 2500, 6000}};
+    /** Au-delà, une chaîne qui charge toujours est considérée en panne → lien de secours. */
+    private static final long START_TIMEOUT_MS = 20000;
     private static final long ZAP_AUTO_HIDE_MS = 12000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -60,6 +63,14 @@ public class PlayerActivity extends Activity {
     private int position;
     private int audioGroupIndex = -1;
     private boolean warnedNoAudio = false;
+    private DefaultExtractorsFactory extractors;
+    private Channel playing;
+    private boolean everReady = false;
+    private int reconnects = 0;
+    private final HashSet<String> triedUrls = new HashSet<>();
+    private final Runnable startWatchdog = () -> {
+        if (player != null && !everReady) onChannelFailed("ne répond pas");
+    };
 
     private SurfaceView surface;
     private TextView loading, chname;
@@ -141,21 +152,14 @@ public class PlayerActivity extends Activity {
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
 
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent(Epg.UA)
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(15000)
-                .setReadTimeoutMs(20000);
-        DefaultExtractorsFactory extractors = new DefaultExtractorsFactory()
+        extractors = new DefaultExtractorsFactory()
                 .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
                         | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS)
                 .setConstantBitrateSeekingEnabled(true);
-        DefaultMediaSourceFactory sources = new DefaultMediaSourceFactory(
-                new DefaultDataSource.Factory(this, http), extractors);
 
         player = new ExoPlayer.Builder(this, renderers)
-                .setMediaSourceFactory(sources)
                 .setLoadControl(new DefaultLoadControl.Builder()
+                        .setPrioritizeTimeOverSizeThresholds(true)
                         .setBufferDurationsMs(bf[0], bf[1], bf[2], bf[3]).build())
                 .build();
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
@@ -170,6 +174,8 @@ public class PlayerActivity extends Activity {
                     loading.setVisibility(View.VISIBLE);
                 } else if (state == Player.STATE_READY) {
                     loading.setVisibility(View.GONE);
+                    everReady = true;
+                    handler.removeCallbacks(startWatchdog);
                 } else if (state == Player.STATE_ENDED) {
                     loading.setText("Flux terminé.\nOK : liste des chaînes");
                     loading.setVisibility(View.VISIBLE);
@@ -184,8 +190,7 @@ public class PlayerActivity extends Activity {
                     player.prepare();
                     return;
                 }
-                loading.setText("Erreur de lecture.\nOK : liste des chaînes  ·  Haut / Bas : changer");
-                loading.setVisibility(View.VISIBLE);
+                onChannelFailed("erreur");
             }
 
             @Override
@@ -218,18 +223,87 @@ public class PlayerActivity extends Activity {
         // On oublie le choix de piste audio de la chaîne précédente
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build());
-        loading.setText("Chargement...");
-        loading.setVisibility(View.VISIBLE);
         showName();
         Channel c = channels.get(i);
         recordWatched(c.url);
+        triedUrls.clear();
+        reconnects = 0;
+        startStream(c);
+        if (zapAdapter != null) zapAdapter.notifyDataSetChanged();
+    }
+
+    /** Lance un flux avec les en-têtes que son serveur exige (agent, page d'origine). */
+    private void startStream(Channel c) {
+        playing = c;
+        everReady = false;
+        triedUrls.add(c.url);
+        loading.setText("Chargement...");
+        loading.setVisibility(View.VISIBLE);
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setUserAgent(c.userAgent != null && c.userAgent.length() > 0 ? c.userAgent : Epg.UA)
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(10000)
+                .setReadTimeoutMs(15000);
+        if (c.referer != null && c.referer.length() > 0) {
+            java.util.HashMap<String, String> h = new java.util.HashMap<>();
+            h.put("Referer", c.referer);
+            String origin = c.referer.replaceAll("^(https?://[^/]+).*$", "$1");
+            h.put("Origin", origin);
+            http.setDefaultRequestProperties(h);
+        }
         MediaItem.Builder mb = new MediaItem.Builder().setUri(c.url);
         String low = c.url.toLowerCase(Locale.ROOT);
-        if (low.contains(".m3u8") || low.contains("m3u8")) mb.setMimeType(MimeTypes.APPLICATION_M3U8);
-        player.setMediaItem(mb.build());
+        if (low.contains("m3u8")) mb.setMimeType(MimeTypes.APPLICATION_M3U8);
+        else if (low.contains(".mpd")) mb.setMimeType(MimeTypes.APPLICATION_MPD);
+        player.setMediaSource(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http), extractors)
+                .createMediaSource(mb.build()));
         player.prepare();
         player.play();
-        if (zapAdapter != null) zapAdapter.notifyDataSetChanged();
+        handler.removeCallbacks(startWatchdog);
+        handler.postDelayed(startWatchdog, START_TIMEOUT_MS);
+    }
+
+    /** Chaîne en panne : on essaie un autre lien de la même chaîne, sinon on prévient. */
+    private void onChannelFailed(String why) {
+        handler.removeCallbacks(startWatchdog);
+        if (playing != null && everReady && reconnects < 3) {
+            // Coupure en cours de lecture : on se reconnecte au même flux
+            reconnects++;
+            final Channel c = playing;
+            loading.setText("Reconnexion…");
+            loading.setVisibility(View.VISIBLE);
+            handler.postDelayed(() -> { if (player != null && playing == c) startStream(c); }, 1500);
+            return;
+        }
+        if (playing != null && !everReady) {
+            Channel alt = findAlternate(playing);
+            if (alt != null) {
+                loading.setText("Lien de secours…");
+                loading.setVisibility(View.VISIBLE);
+                startStream(alt);
+                return;
+            }
+        }
+        if (player != null) player.stop();
+        loading.setText(("ne répond pas".equals(why) ? "Cette chaîne ne répond pas." : "Chaîne indisponible pour le moment.")
+                + "\nHaut / Bas : chaîne suivante  ·  OK : liste");
+        loading.setVisibility(View.VISIBLE);
+    }
+
+    private static String baseName(String n) {
+        if (n == null) return "";
+        return Genres.simplify(n.replaceAll("\\(.*?\\)|\\[.*?\\]", "")).replaceAll("[^a-z0-9]", "");
+    }
+
+    private Channel findAlternate(Channel c) {
+        String id = c.normId, bn = baseName(c.name);
+        for (Channel o : channels) {
+            if (o.url == null || triedUrls.contains(o.url)) continue;
+            boolean same = (id != null && id.length() > 0 && id.equals(o.normId))
+                    || (bn.length() > 2 && bn.equals(baseName(o.name)));
+            if (same) return o;
+        }
+        return null;
     }
 
     // ---------- Son ----------

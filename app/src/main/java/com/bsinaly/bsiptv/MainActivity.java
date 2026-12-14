@@ -480,6 +480,8 @@ public class MainActivity extends Activity {
 
         // Pays africains : Afrique de l'Ouest dans l'ordre fixé, puis les autres du plus fourni au moins fourni
         ArrayList<String> countryKeys = new ArrayList<>();
+        String panKey = COUNTRY_PREFIX + Africa.label(Africa.PAN);
+        if (countries.containsKey(panKey)) countryKeys.add(panKey);
         for (String cc : Africa.WEST) {
             String k = COUNTRY_PREFIX + Africa.label(cc);
             if (countries.containsKey(k)) countryKeys.add(k);
@@ -557,11 +559,16 @@ public class MainActivity extends Activity {
 
     private void loadFrom(InputStream in) {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"))) {
-            String group = null, name = null, id = null, logo = null, line;
+            String group = null, name = null, id = null, logo = null, ua = null, ref = null, line;
             while ((line = r.readLine()) != null) {
                 String t = line.trim();
                 if (t.length() == 0) continue;
-                if (t.startsWith("#EXTINF")) {
+                if (t.startsWith("#EXTVLCOPT:http-user-agent=")) {
+                    ua = t.substring(t.indexOf('=') + 1).trim();
+                } else if (t.startsWith("#EXTVLCOPT:http-referrer=") || t.startsWith("#EXTVLCOPT:http-referer=")) {
+                    ref = t.substring(t.indexOf('=') + 1).trim();
+                } else if (t.startsWith("#EXTINF")) {
+                    ua = ref = null;
                     logo = attr(t, "tvg-logo");
                     group = attr(t, "group-title");
                     id = attr(t, "tvg-id");
@@ -569,7 +576,7 @@ public class MainActivity extends Activity {
                     name = comma >= 0 ? t.substring(comma + 1).trim() : "Chaîne";
                 } else if (!t.startsWith("#")) {
                     if (!loadedUrls.add(t)) {
-                        group = name = id = logo = null;
+                        group = name = id = logo = ua = ref = null;
                         continue;
                     }
                     ArrayList<String> groups = new ArrayList<>();
@@ -589,8 +596,11 @@ public class MainActivity extends Activity {
                         int at = id.indexOf('@');
                         if (at >= 0) id = id.substring(0, at);
                     }
-                    all.add(new Channel(name != null ? name : t, t, logo, groups.toArray(new String[0]), Epg.norm(id), country));
-                    group = name = id = logo = null;
+                    Channel ch = new Channel(name != null ? name : t, t, logo, groups.toArray(new String[0]), Epg.norm(id), country);
+                    ch.userAgent = ua;
+                    ch.referer = ref;
+                    all.add(ch);
+                    group = name = id = logo = ua = ref = null;
                 }
             }
         } catch (Exception ignored) {

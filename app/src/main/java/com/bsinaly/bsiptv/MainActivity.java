@@ -54,8 +54,11 @@ public class MainActivity extends Activity {
     static final String CAT_FILMS = "🎬 Films";
     /** Préfixe des sous-catégories de films par genre. */
     static final String GENRE_PREFIX = "      🎞 ";
-    private static final String[] PREFERRED = {CAT_ALL, CAT_FAV, CAT_RECENT, "🇫🇷 Français", CAT_FILMS,
-            "📺 Séries", "🌍 Afrique", "Général", "Infos", "Divertissement", "Sport", "Enfants", "Musique",
+    static final String CAT_AFRICA = "🌍 Afrique";
+    /** Préfixe des sous-catégories « pays » de l'Afrique. */
+    static final String COUNTRY_PREFIX = "      ";
+    private static final String[] PREFERRED = {CAT_ALL, CAT_FAV, CAT_RECENT, CAT_AFRICA, "🇫🇷 Français", CAT_FILMS,
+            "📺 Séries", "Général", "Infos", "Divertissement", "Sport", "Enfants", "Musique",
             "Documentaires", "Culture", "Comédie", "Religieux"};
 
     private final ArrayList<Channel> all = new ArrayList<>();
@@ -399,7 +402,7 @@ public class MainActivity extends Activity {
         String t = g.trim();
         String l = t.toLowerCase();
         if (l.equals("zzfr")) return "🇫🇷 Français";
-        if (l.equals("zzafrique")) return "🌍 Afrique";
+        if (l.equals("zzafrique")) return CAT_AFRICA;
         if (l.contains("cinema") || l.contains("ciné") || l.contains("film") || l.startsWith("movie")
                 || l.contains("movies") || l.contains("vod")) return CAT_FILMS;
         if (l.contains("serie") || l.contains("séri") || l.contains("tv show") || l.contains("show tv")) return "📺 Séries";
@@ -420,16 +423,24 @@ public class MainActivity extends Activity {
         final LinkedHashMap<String, ArrayList<Channel>> map = new LinkedHashMap<>();
         map.put(CAT_ALL, new ArrayList<>(all));
         final LinkedHashMap<String, ArrayList<Channel>> genres = new LinkedHashMap<>();
+        final LinkedHashMap<String, ArrayList<Channel>> countries = new LinkedHashMap<>();
 
         for (Channel c : all) {
             LinkedHashSet<String> cats = new LinkedHashSet<>();
             for (String g : c.groups) {
                 if (g != null && g.trim().length() > 0) cats.add(mapGroup(g));
             }
+            if (c.country != null) cats.add(CAT_AFRICA);
             if (cats.isEmpty()) cats.add("Général");
             for (String k : cats) {
                 ArrayList<Channel> l = map.get(k);
                 if (l == null) map.put(k, l = new ArrayList<>());
+                l.add(c);
+            }
+            if (c.country != null) {
+                String key = COUNTRY_PREFIX + Africa.label(c.country);
+                ArrayList<Channel> l = countries.get(key);
+                if (l == null) countries.put(key, l = new ArrayList<>());
                 l.add(c);
             }
             if (cats.contains(CAT_FILMS)) {
@@ -467,12 +478,24 @@ public class MainActivity extends Activity {
             return genres.get(b).size() - genres.get(a).size();
         });
 
+        // Pays africains : Afrique de l'Ouest dans l'ordre fixé, puis les autres du plus fourni au moins fourni
+        ArrayList<String> countryKeys = new ArrayList<>();
+        for (String cc : Africa.WEST) {
+            String k = COUNTRY_PREFIX + Africa.label(cc);
+            if (countries.containsKey(k)) countryKeys.add(k);
+        }
+        ArrayList<String> otherCountries = new ArrayList<>();
+        for (String k : countries.keySet()) if (!countryKeys.contains(k)) otherCountries.add(k);
+        Collections.sort(otherCountries, (a, b) -> countries.get(b).size() - countries.get(a).size());
+        countryKeys.addAll(otherCountries);
+
         ArrayList<String> order = new ArrayList<>();
         order.add(CAT_ALL);
         for (String p : PREFERRED) {
             if (p.equals(CAT_ALL) || !map.containsKey(p)) continue;
             order.add(p);
             if (p.equals(CAT_FILMS) && genreKeys.size() > 1) order.addAll(genreKeys);
+            if (p.equals(CAT_AFRICA)) order.addAll(countryKeys);
         }
         ArrayList<String> rest = new ArrayList<>();
         for (String k : map.keySet()) if (!order.contains(k)) rest.add(k);
@@ -480,7 +503,7 @@ public class MainActivity extends Activity {
         order.addAll(rest);
 
         for (String k : order) {
-            ArrayList<Channel> l = map.containsKey(k) ? map.get(k) : genres.get(k);
+            ArrayList<Channel> l = map.containsKey(k) ? map.get(k) : genres.containsKey(k) ? genres.get(k) : countries.get(k);
             if (l == null) continue;
             catMap.put(k, l);
             catLabels.add(k);
@@ -510,9 +533,17 @@ public class MainActivity extends Activity {
 
     // ---------- Lecture de la liste M3U ----------
 
+    private final HashSet<String> loadedUrls = new HashSet<>();
+
     private void loadPlaylist() {
+        loadedUrls.clear();
         try {
             loadFrom(getAssets().open("verified.m3u"));
+        } catch (Exception ignored) {
+        }
+        try {
+            // Chaînes africaines ajoutées en v14.1 (iptv-org + Free-TV), avec leur pays
+            loadFrom(getAssets().open("afrique.m3u"));
         } catch (Exception ignored) {
         }
         File f = sourceFile();
@@ -537,14 +568,28 @@ public class MainActivity extends Activity {
                     int comma = lastTopLevelComma(t);
                     name = comma >= 0 ? t.substring(comma + 1).trim() : "Chaîne";
                 } else if (!t.startsWith("#")) {
+                    if (!loadedUrls.add(t)) {
+                        group = name = id = logo = null;
+                        continue;
+                    }
                     ArrayList<String> groups = new ArrayList<>();
-                    if (group != null && group.length() > 0) Collections.addAll(groups, group.split(";"));
+                    String country = Africa.fromTvgId(id);
+                    if (group != null && group.length() > 0) {
+                        for (String g : group.split(";")) {
+                            if (g.startsWith("AFR:")) {
+                                String cc = g.substring(4).trim().toLowerCase();
+                                if (Africa.isAfrican(cc)) country = cc;
+                            } else {
+                                groups.add(g);
+                            }
+                        }
+                    }
                     if (groups.isEmpty()) groups.add("Undefined");
                     if (id != null) {
                         int at = id.indexOf('@');
                         if (at >= 0) id = id.substring(0, at);
                     }
-                    all.add(new Channel(name != null ? name : t, t, logo, groups.toArray(new String[0]), Epg.norm(id)));
+                    all.add(new Channel(name != null ? name : t, t, logo, groups.toArray(new String[0]), Epg.norm(id), country));
                     group = name = id = logo = null;
                 }
             }

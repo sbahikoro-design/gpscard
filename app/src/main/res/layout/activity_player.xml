@@ -36,6 +36,107 @@
         android:layout_height="wrap_content"
         android:layout_margin="24dp" />
 
+
+    <!-- Affichage central (volume, luminosité, avance rapide) -->
+    <TextView
+        android:id="@+id/osd"
+        android:textSize="26sp"
+        android:textColor="#ffffffff"
+        android:background="#aa000000"
+        android:paddingLeft="22dp"
+        android:paddingTop="10dp"
+        android:paddingRight="22dp"
+        android:paddingBottom="10dp"
+        android:layout_gravity="center"
+        android:visibility="gone"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <!-- Barre de commandes : progression, lecture, volume, format, audio -->
+    <LinearLayout
+        android:id="@+id/controls"
+        android:orientation="vertical"
+        android:background="#dd0b1118"
+        android:paddingLeft="18dp"
+        android:paddingTop="10dp"
+        android:paddingRight="18dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone"
+        android:layout_gravity="bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <TextView
+                android:id="@+id/timePos"
+                android:textSize="15sp"
+                android:textColor="#ffeceff1"
+                android:minWidth="64dp"
+                android:text="00:00"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+            <SeekBar
+                android:id="@+id/seek"
+                android:max="1000"
+                android:focusable="true"
+                android:progressTint="#ff4fc3f7"
+                android:thumbTint="#ff4fc3f7"
+                android:secondaryProgressTint="#ff607d8b"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content" />
+            <Button
+                android:id="@+id/timeDur"
+                android:textSize="14sp"
+                android:textColor="#ffeceff1"
+                android:textAllCaps="false"
+                android:background="@android:color/transparent"
+                android:minWidth="72dp"
+                android:minHeight="36dp"
+                android:focusable="true"
+                android:text="00:00"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:scrollbars="none"
+            android:layout_marginTop="6dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <LinearLayout
+                android:id="@+id/btnRow"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+                <Button android:id="@+id/bRew" style="@style/CtlBtn" android:text="⏪ 10 s" />
+                <Button android:id="@+id/bPlay" style="@style/CtlBtn" android:text="⏸ Pause" />
+                <Button android:id="@+id/bFwd" style="@style/CtlBtn" android:text="10 s ⏩" />
+                <Button android:id="@+id/bVolDown" style="@style/CtlBtn" android:text="🔉 −" />
+                <TextView
+                    android:id="@+id/volLabel"
+                    android:textSize="15sp"
+                    android:textColor="#ff4fc3f7"
+                    android:minWidth="58dp"
+                    android:gravity="center"
+                    android:text="50 %"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+                <Button android:id="@+id/bVolUp" style="@style/CtlBtn" android:text="🔊 +" />
+                <Button android:id="@+id/bMute" style="@style/CtlBtn" android:text="🔇 Muet" />
+                <Button android:id="@+id/bAspect" style="@style/CtlBtn" android:text="⛶ Ajusté" />
+                <Button android:id="@+id/bAudio" style="@style/CtlBtn" android:text="🎧 Audio" />
+                <Button android:id="@+id/bList" style="@style/CtlBtn" android:text="☰ Chaînes" />
+                <Button android:id="@+id/bFav" style="@style/CtlBtn" android:text="⭐ Favori" />
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
+
     <!-- Liste de zapping : s'ouvre avec OK, Gauche ou un appui sur l'écran -->
     <LinearLayout
         android:id="@+id/zapPanel"

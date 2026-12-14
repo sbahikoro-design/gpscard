@@ -1,6 +1,11 @@
 # BSIPTV
 Lecteur de chaînes TV en direct (IPTV) pour téléphone et Android TV — 5 736 chaînes gratuites + vos listes M3U / Xtream.
 
+## v14.2
+- **Barre de commandes** dans le lecteur : barre de progression (avec tampon chargé), temps écoulé / durée, « ● DIRECT » pour revenir au direct, ⏪ 10 s / ⏯ / 10 s ⏩, volume − / + avec pourcentage, muet, format d'image (Ajusté, Remplir, Étiré, 16:9, 4:3 — mémorisé), piste audio, liste des chaînes, favori.
+- **Téléphone** : un appui affiche les commandes ; double appui à gauche / à droite = −10 s / +10 s, au centre = pause ; glisser à droite = volume, à gauche = luminosité.
+- **Télécommande** : Droite / Info = commandes ; touches Lecture/Pause, Avance/Retour rapides (30 s), Muet.
+
 ## v14.1
 - **Chaînes africaines** : 295 chaînes ajoutées (iptv-org, Free-TV), soit 459 chaînes africaines dans 39 pays.
 - **Classement par pays** sous « 🌍 Afrique » (catégorie remontée en tête) : Afrique de l'Ouest d'abord — Côte d'Ivoire, Sénégal, Mali, Burkina Faso, Guinée, Bénin, Togo, Niger, Ghana, Nigeria… — puis les autres pays.
@@ -16,9 +21,9 @@ Lecteur de chaînes TV en direct (IPTV) pour téléphone et Android TV — 5 736
 ## Touches dans le lecteur
 | Touche | Action |
 |---|---|
-| OK / Gauche / appui écran | Liste de zapping |
+| OK / Gauche | Liste de zapping |
+| Appui écran / Droite / Info | Barre de commandes (progression, volume, format…) |
 | Haut / Bas, CH+ / CH− | Chaîne précédente / suivante |
-| Droite / Info | Nom et programme |
 | Menu | Ajouter / retirer des favoris |
 | Audio | Piste audio suivante |
 

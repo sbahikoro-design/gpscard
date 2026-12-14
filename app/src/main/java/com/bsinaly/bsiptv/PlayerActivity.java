@@ -1,7 +1,13 @@
 package com.bsinaly.bsiptv;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.SharedPreferences;
+import android.media.AudioManager;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.widget.FrameLayout;
+import android.widget.SeekBar;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,6 +31,7 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
+import androidx.media3.common.VideoSize;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
@@ -62,6 +69,28 @@ public class PlayerActivity extends Activity {
     private final Runnable hideName = () -> chname.setVisibility(View.GONE);
     private final Runnable hideZapRunnable = this::hideZap;
 
+    // Barre de commandes
+    private static final long CTL_AUTO_HIDE_MS = 6000;
+    private static final String[] ASPECT_LABELS = {"Ajusté", "Remplir", "Étiré", "16:9", "4:3"};
+    private View controls;
+    private SeekBar seek;
+    private TextView timePos, osd, volLabel;
+    private Button timeDur, bPlay, bMute, bAspect;
+    private AudioManager audio;
+    private boolean userSeeking = false;
+    private int aspectMode = 0;
+    private int volBeforeMute = -1;
+    private VideoSize lastVideoSize;
+    private final Runnable hideCtlRunnable = this::hideControls;
+    private final Runnable hideOsd = () -> osd.setVisibility(View.GONE);
+    private final Runnable progressTick = new Runnable() {
+        @Override
+        public void run() {
+            updateProgress();
+            if (controls.getVisibility() == View.VISIBLE) handler.postDelayed(this, 500);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -92,11 +121,8 @@ public class PlayerActivity extends Activity {
         });
         audioBtn.setOnClickListener(v -> cycleAudio());
 
-        // Appui sur l'écran (téléphone) : ouvre ou ferme la liste des chaînes
-        findViewById(R.id.root).setOnClickListener(v -> {
-            if (zapPanel.getVisibility() == View.VISIBLE) hideZap();
-            else showZap();
-        });
+        setupControls();
+        setupGestures();
 
         setupPlayer();
         playAt(position);
@@ -166,6 +192,17 @@ public class PlayerActivity extends Activity {
             public void onTracksChanged(Tracks tracks) {
                 checkAudio(tracks);
             }
+
+            @Override
+            public void onVideoSizeChanged(VideoSize size) {
+                lastVideoSize = size;
+                applyAspect();
+            }
+
+            @Override
+            public void onIsPlayingChanged(boolean playing) {
+                updatePlayButton();
+            }
         });
         player.setPlayWhenReady(true);
     }
@@ -177,6 +214,7 @@ public class PlayerActivity extends Activity {
         position = i;
         audioGroupIndex = -1;
         warnedNoAudio = false;
+        lastVideoSize = null;
         // On oublie le choix de piste audio de la chaîne précédente
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build());
@@ -315,11 +353,356 @@ public class PlayerActivity extends Activity {
                 if (s.nextStart > 0) sb.append("  (").append(Epg.hhmm(s.nextStart)).append(")");
             }
         }
-        sb.append("\nOK : liste des chaînes");
+        sb.append("\nOK : liste des chaînes  ·  ► : commandes");
         chname.setText(sb.toString());
         chname.setVisibility(View.VISIBLE);
         handler.removeCallbacks(hideName);
         handler.postDelayed(hideName, 4000);
+    }
+
+    // ---------- Barre de commandes ----------
+
+    private void setupControls() {
+        audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        controls = findViewById(R.id.controls);
+        seek = findViewById(R.id.seek);
+        timePos = findViewById(R.id.timePos);
+        timeDur = findViewById(R.id.timeDur);
+        osd = findViewById(R.id.osd);
+        volLabel = findViewById(R.id.volLabel);
+        bPlay = findViewById(R.id.bPlay);
+        bMute = findViewById(R.id.bMute);
+        bAspect = findViewById(R.id.bAspect);
+        seek.setKeyProgressIncrement(10);
+
+        bPlay.setOnClickListener(v -> togglePlay());
+        findViewById(R.id.bRew).setOnClickListener(v -> seekBy(-10000));
+        findViewById(R.id.bFwd).setOnClickListener(v -> seekBy(10000));
+        findViewById(R.id.bVolDown).setOnClickListener(v -> changeVolume(-1));
+        findViewById(R.id.bVolUp).setOnClickListener(v -> changeVolume(1));
+        bMute.setOnClickListener(v -> toggleMute());
+        bAspect.setOnClickListener(v -> {
+            aspectMode = (aspectMode + 1) % ASPECT_LABELS.length;
+            getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).edit().putInt("aspect", aspectMode).apply();
+            applyAspect();
+            showOsd("⛶ " + ASPECT_LABELS[aspectMode]);
+        });
+        findViewById(R.id.bAudio).setOnClickListener(v -> cycleAudio());
+        findViewById(R.id.bList).setOnClickListener(v -> {
+            hideControls();
+            showZap();
+        });
+        findViewById(R.id.bFav).setOnClickListener(v -> toggleFavCurrent());
+        timeDur.setOnClickListener(v -> {
+            // « DIRECT » : revenir au direct
+            if (player != null && player.isCurrentMediaItemLive()) {
+                player.seekToDefaultPosition();
+                player.play();
+                showOsd("● Retour au direct");
+            }
+        });
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                if (!fromUser || player == null) return;
+                long d = player.getDuration();
+                if (d == C.TIME_UNSET || d <= 0) return;
+                long to = d * p / 1000;
+                timePos.setText(fmt(to));
+                if (!userSeeking) player.seekTo(to); // télécommande : Gauche / Droite
+                armCtlTimer();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {
+                userSeeking = true;
+                handler.removeCallbacks(hideCtlRunnable);
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+                userSeeking = false;
+                if (player != null) {
+                    long d = player.getDuration();
+                    if (d != C.TIME_UNSET && d > 0) player.seekTo(d * sb.getProgress() / 1000);
+                }
+                armCtlTimer();
+            }
+        });
+        aspectMode = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getInt("aspect", 0);
+        if (aspectMode < 0 || aspectMode >= ASPECT_LABELS.length) aspectMode = 0;
+        bAspect.setText("⛶ " + ASPECT_LABELS[aspectMode]);
+        updateVolumeLabel();
+    }
+
+    private boolean controlsVisible() {
+        return controls.getVisibility() == View.VISIBLE;
+    }
+
+    private void showControls(boolean focusPlay) {
+        if (zapVisible()) hideZap();
+        controls.setVisibility(View.VISIBLE);
+        updateProgress();
+        updatePlayButton();
+        updateVolumeLabel();
+        if (focusPlay) bPlay.requestFocus();
+        handler.removeCallbacks(progressTick);
+        handler.post(progressTick);
+        armCtlTimer();
+    }
+
+    private void hideControls() {
+        handler.removeCallbacks(hideCtlRunnable);
+        handler.removeCallbacks(progressTick);
+        controls.setVisibility(View.GONE);
+    }
+
+    private void armCtlTimer() {
+        handler.removeCallbacks(hideCtlRunnable);
+        handler.postDelayed(hideCtlRunnable, CTL_AUTO_HIDE_MS);
+    }
+
+    private void togglePlay() {
+        if (player == null) return;
+        if (player.isPlaying()) {
+            player.pause();
+            showOsd("⏸ Pause");
+        } else {
+            if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
+            if (player.getPlaybackState() == Player.STATE_ENDED) player.seekToDefaultPosition();
+            player.play();
+            showOsd("▶ Lecture");
+        }
+        updatePlayButton();
+    }
+
+    private void updatePlayButton() {
+        if (bPlay == null || player == null) return;
+        bPlay.setText(player.getPlayWhenReady() ? "⏸ Pause" : "▶ Lecture");
+    }
+
+    private void seekBy(long ms) {
+        if (player == null || !player.isCurrentMediaItemSeekable()) {
+            showOsd("Avance / retour impossible sur ce flux");
+            return;
+        }
+        long d = player.getDuration();
+        long to = Math.max(0, player.getCurrentPosition() + ms);
+        if (d != C.TIME_UNSET && d > 0) to = Math.min(to, d);
+        player.seekTo(to);
+        showOsd((ms < 0 ? "⏪ " : "⏩ ") + fmt(to));
+        updateProgress();
+    }
+
+    private void updateProgress() {
+        if (player == null || seek == null) return;
+        long d = player.getDuration();
+        long pos = player.getCurrentPosition();
+        boolean live = player.isCurrentMediaItemLive();
+        boolean seekable = d != C.TIME_UNSET && d > 0 && player.isCurrentMediaItemSeekable();
+        seek.setEnabled(seekable);
+        if (seekable) {
+            if (!userSeeking) {
+                seek.setProgress((int) (pos * 1000 / d));
+                seek.setSecondaryProgress((int) (player.getBufferedPosition() * 1000 / d));
+            }
+            if (live) {
+                long behind = Math.max(0, d - pos);
+                timePos.setText(behind < 15000 ? "● DIRECT" : "−" + fmt(behind));
+                timeDur.setText("● DIRECT");
+            } else {
+                if (!userSeeking) timePos.setText(fmt(pos));
+                timeDur.setText(fmt(d));
+            }
+        } else {
+            seek.setProgress(live ? 1000 : 0);
+            seek.setSecondaryProgress(0);
+            timePos.setText(live ? "● DIRECT" : fmt(pos));
+            timeDur.setText(live ? "● DIRECT" : "--:--");
+        }
+    }
+
+    private static String fmt(long ms) {
+        long t = Math.max(0, ms / 1000);
+        long h = t / 3600, m = (t % 3600) / 60, sec = t % 60;
+        return h > 0 ? String.format(Locale.US, "%d:%02d:%02d", h, m, sec)
+                : String.format(Locale.US, "%02d:%02d", m, sec);
+    }
+
+    // ---------- Volume ----------
+
+    private void changeVolume(int dir) {
+        if (audio == null) return;
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                dir > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+        volBeforeMute = -1;
+        updateVolumeLabel();
+        showOsd("🔊 " + volumePercent() + " %");
+    }
+
+    private void toggleMute() {
+        if (audio == null) return;
+        int cur = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        if (cur > 0) {
+            volBeforeMute = cur;
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0);
+            showOsd("🔇 Son coupé");
+        } else {
+            int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, volBeforeMute > 0 ? volBeforeMute : Math.max(1, max / 2), 0);
+            volBeforeMute = -1;
+            showOsd("🔊 " + volumePercent() + " %");
+        }
+        updateVolumeLabel();
+    }
+
+    private int volumePercent() {
+        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        return max <= 0 ? 0 : Math.round(100f * audio.getStreamVolume(AudioManager.STREAM_MUSIC) / max);
+    }
+
+    private void updateVolumeLabel() {
+        if (audio == null || volLabel == null) return;
+        int p = volumePercent();
+        volLabel.setText(p + " %");
+        bMute.setText(p == 0 ? "🔈 Son" : "🔇 Muet");
+    }
+
+    private void showOsd(String s) {
+        osd.setText(s);
+        osd.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideOsd);
+        handler.postDelayed(hideOsd, 1200);
+    }
+
+    // ---------- Format de l'image ----------
+
+    private void applyAspect() {
+        if (bAspect != null) bAspect.setText("⛶ " + ASPECT_LABELS[aspectMode]);
+        View root = findViewById(R.id.root);
+        int W = root.getWidth(), H = root.getHeight();
+        if (W == 0 || H == 0) {
+            root.post(this::applyAspect);
+            return;
+        }
+        float ratio;
+        VideoSize vs = lastVideoSize;
+        if (aspectMode == 3) ratio = 16f / 9f;
+        else if (aspectMode == 4) ratio = 4f / 3f;
+        else if (vs != null && vs.width > 0 && vs.height > 0) ratio = vs.width * vs.pixelWidthHeightRatio / vs.height;
+        else ratio = 16f / 9f;
+        int w, h;
+        if (aspectMode == 2) { // Étiré : tout l'écran
+            w = W;
+            h = H;
+        } else if (aspectMode == 1) { // Remplir : tout l'écran, l'image déborde
+            if ((float) W / H > ratio) { w = W; h = Math.round(W / ratio); }
+            else { h = H; w = Math.round(H * ratio); }
+        } else { // Ajusté, 16:9, 4:3 : toute l'image visible
+            if ((float) W / H > ratio) { h = H; w = Math.round(H * ratio); }
+            else { w = W; h = Math.round(W / ratio); }
+        }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+        lp.gravity = android.view.Gravity.CENTER;
+        surface.setLayoutParams(lp);
+    }
+
+    // ---------- Gestes (téléphone) ----------
+
+    private void setupGestures() {
+        final View root = findViewById(R.id.root);
+        final GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            private float accum = 0;
+            private boolean vertical = false;
+
+            @Override
+            public boolean onDown(MotionEvent e) {
+                accum = 0;
+                vertical = false;
+                return true;
+            }
+
+            @Override
+            public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (zapVisible()) hideZap();
+                else if (controlsVisible()) hideControls();
+                else showControls(false);
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                // Double appui : à gauche −10 s, à droite +10 s, au centre lecture / pause
+                float x = e.getX() / root.getWidth();
+                if (x < 0.35f) seekBy(-10000);
+                else if (x > 0.65f) seekBy(10000);
+                else togglePlay();
+                return true;
+            }
+
+            @Override
+            public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                if (e1 == null) return false;
+                if (!vertical && Math.abs(dy) > Math.abs(dx) * 1.5f) vertical = true;
+                if (!vertical) return false;
+                accum += dy;
+                float step = root.getHeight() / 15f;
+                if (e1.getX() > root.getWidth() / 2f) {
+                    // Moitié droite : volume
+                    while (Math.abs(accum) >= step) {
+                        changeVolume(accum > 0 ? 1 : -1);
+                        accum -= Math.signum(accum) * step;
+                    }
+                } else {
+                    // Moitié gauche : luminosité
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    float b = lp.screenBrightness < 0 ? 0.5f : lp.screenBrightness;
+                    b = Math.max(0.02f, Math.min(1f, b + dy / root.getHeight()));
+                    lp.screenBrightness = b;
+                    getWindow().setAttributes(lp);
+                    showOsd("☀ " + Math.round(b * 100) + " %");
+                }
+                return true;
+            }
+        });
+        root.setOnTouchListener((v, ev) -> gd.onTouchEvent(ev));
+    }
+
+    /** Touches multimédia de la télécommande, valables partout. */
+    private boolean handleMediaKey(int k) {
+        switch (k) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_SPACE:
+                togglePlay();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+                if (player != null && !player.isPlaying()) togglePlay();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                if (player != null && player.isPlaying()) togglePlay();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                seekBy(30000);
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                seekBy(-30000);
+                return true;
+            case KeyEvent.KEYCODE_VOLUME_MUTE:
+                toggleMute();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    @Override
+    public boolean onKeyUp(int k, KeyEvent e) {
+        if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            // Le système règle le volume ; on met à jour l'affichage
+            updateVolumeLabel();
+            showOsd("🔊 " + volumePercent() + " %");
+        }
+        return super.onKeyUp(k, e);
     }
 
     // ---------- Liste de zapping ----------
@@ -354,6 +737,16 @@ public class PlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        int kc = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN && handleMediaKey(kc)) return true;
+        if (!zapVisible() && controlsVisible()) {
+            armCtlTimer();
+            if (kc == KeyEvent.KEYCODE_BACK) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) hideControls();
+                return true;
+            }
+            return super.dispatchKeyEvent(e);
+        }
         if (zapVisible()) {
             armZapTimer();
             int k = e.getKeyCode();
@@ -380,7 +773,7 @@ public class PlayerActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int k, KeyEvent e) {
-        if (zapVisible()) return super.onKeyDown(k, e);
+        if (zapVisible() || controlsVisible()) return super.onKeyDown(k, e);
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_CHANNEL_UP:
@@ -400,6 +793,7 @@ public class PlayerActivity extends Activity {
             case KeyEvent.KEYCODE_INFO:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
                 showName();
+                showControls(true);
                 return true;
             case KeyEvent.KEYCODE_MENU:
             case KeyEvent.KEYCODE_BOOKMARK:
@@ -418,6 +812,10 @@ public class PlayerActivity extends Activity {
     public void onBackPressed() {
         if (zapVisible()) {
             hideZap();
+            return;
+        }
+        if (controlsVisible()) {
+            hideControls();
             return;
         }
         super.onBackPressed();

@@ -1,8 +1,8 @@
-name: Compiler l'APK AFRI FARMERS ERP
+name: Compiler l'APK Gestion de classe
 
 on:
   push:
-    branches: [afri-farmers-erp]
+    branches: [gestion-primaire]
   workflow_dispatch:
 
 permissions:
@@ -23,21 +23,40 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Clé de signature (si les secrets du dépôt existent)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/cle.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/cle.jks" >> "$GITHUB_ENV"
+            echo "Clé stable installée."
+          else
+            echo "Pas de secret KEYSTORE_B64 : signature debug."
+          fi
+
       - name: Compilation
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle assembleRelease --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk AFRI_FARMERS_ERP.apk
+          cp app/build/outputs/apk/release/app-release.apk GESTION_DE_CLASSE.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AFRI_FARMERS_ERP-apk
-          path: AFRI_FARMERS_ERP.apk
+          name: GESTION_DE_CLASSE-apk
+          path: GESTION_DE_CLASSE.apk
 
       - name: Publication (lien de téléchargement direct)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: afri-farmers-erp-v1.0.${{ github.run_number }}
-          name: AFRI FARMERS ERP v1.0 (build ${{ github.run_number }})
-          target_commitish: afri-farmers-erp
-          files: AFRI_FARMERS_ERP.apk
-          body: Application Android de AFRI FARMERS ERP (application Google Apps Script). Installer AFRI_FARMERS_ERP.apk.
+          tag_name: gestion-primaire-v1.${{ github.run_number }}
+          name: Gestion de classe v1.${{ github.run_number }}
+          target_commitish: gestion-primaire
+          files: GESTION_DE_CLASSE.apk
+          body: |
+            Application Android du site https://gestionprimaire.web.app/ (gestion des classes du primaire).
+            Télécharger GESTION_DE_CLASSE.apk sur le téléphone, l'ouvrir, puis autoriser l'installation depuis cette source si Android le demande.
+            Saisie vocale, caméra pour le scan, impression/PDF des bulletins, fichiers dans Téléchargements. — BSINALY 0779687995

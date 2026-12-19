@@ -1,8 +1,8 @@
-name: Compiler l'APK BS Aqua Race
+name: Compiler l'APK BSINALY BABI GTA
 
 on:
   push:
-    branches: [bs-aqua-race]
+    branches: [bsinaly-babi-gta]
   workflow_dispatch:
 
 permissions:
@@ -26,30 +26,30 @@ jobs:
       - name: Compilation
         run: |
           gradle assembleRelease --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk BS_AQUA_RACE.apk
+          cp app/build/outputs/apk/release/app-release.apk BSINALY_BABI_GTA.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BS_AQUA_RACE-apk
-          path: BS_AQUA_RACE.apk
+          name: BSINALY_BABI_GTA-apk
+          path: BSINALY_BABI_GTA.apk
 
       - name: Publication (version numérotée)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bs-aqua-race-v1.0.${{ github.run_number }}
-          name: BS Aqua Race v1.0 (build ${{ github.run_number }})
-          target_commitish: bs-aqua-race
-          files: BS_AQUA_RACE.apk
+          tag_name: bsinaly-babi-gta-v1.0.${{ github.run_number }}
+          name: BSINALY BABI GTA v1.0 (build ${{ github.run_number }})
+          target_commitish: bsinaly-babi-gta
+          files: BSINALY_BABI_GTA.apk
           make_latest: false
-          body: Jeu de course de bateaux 3D BS Aqua Race — installer BS_AQUA_RACE.apk.
+          body: Jeu 3D en monde ouvert BSINALY BABI GTA — installer BSINALY_BABI_GTA.apk.
 
       - name: Publication (lien fixe toujours à jour)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bs-aqua-race
-          name: BS Aqua Race — dernière version
-          target_commitish: bs-aqua-race
-          files: BS_AQUA_RACE.apk
+          tag_name: bsinaly-babi-gta
+          name: BSINALY BABI GTA — dernière version
+          target_commitish: bsinaly-babi-gta
+          files: BSINALY_BABI_GTA.apk
           overwrite_files: true
           make_latest: false
-          body: Lien fixe vers la dernière version de BS Aqua Race (mise à jour à chaque compilation).
+          body: Lien fixe vers la dernière version de BSINALY BABI GTA (mise à jour à chaque compilation).

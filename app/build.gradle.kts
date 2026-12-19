@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.bsinaly.aquarace"
+    namespace = "com.bsinaly.babigta"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.bsinaly.aquarace"
+        applicationId = "com.bsinaly.babigta"
         minSdk = 24
         targetSdk = 34
         versionCode = 1

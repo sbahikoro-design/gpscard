@@ -46,7 +46,8 @@ def crashed():
     anr = subprocess.run(["adb", "logcat", "-d", "-s", "ActivityManager:E"], capture_output=True).stdout.decode("utf-8", "replace")
     bad = PKG in log or f"ANR in {PKG}" in anr
     if bad:
-        print("===== PLANTAGE =====\n" + log[-6000:] + "\n" + "\n".join(l for l in anr.splitlines() if "ANR" in l or "Reason" in l))
+        i = max(0, log.rfind("FATAL EXCEPTION") - 60)
+        print("===== PLANTAGE =====\n" + "\n".join(re.sub(r"^.*AndroidRuntime: ", "", l) for l in log[i:].splitlines()[:32]) + "\n" + "\n".join(l for l in anr.splitlines() if "ANR" in l or "Reason" in l))
     return bad
 
 def results():
@@ -91,7 +92,7 @@ else:
     shot("accueil", 7)
     sh(f"input swipe {W//2} {H*3//4} {W//2} {H//4} 400"); shot("accueil_bas", 3)
     tap("Chaînes"); shot("chaines", 4)
-    tap("🇨🇮 Côte d'Ivoire"); shot("cote_ivoire", 4)
+    (sh(f"input swipe {W*3//4} {int(H*0.17)} {W//4} {int(H*0.17)} 300"), tap("Afrique")); shot("cote_ivoire", 4)
     tap("Films"); shot("films", 3)
     tap("Recherche"); time.sleep(1); sh("input text africa"); shot("recherche", 3)
     key("BACK"); tap("Réglages"); shot("reglages", 2)

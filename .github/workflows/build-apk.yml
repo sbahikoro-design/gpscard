@@ -57,14 +57,13 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: python3 tools/essai.py ${{ matrix.nom }}
-      - name: Captures réduites
+      - name: Planche des captures
         if: always()
         run: |
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
-          cd captures && for f in *.png; do convert "$f" -resize 960x960 -quality 82 "${f%.png}.jpg" && rm "$f"; done; ls
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "captures-${{ matrix.nom }}", path: captures }
+          cd captures && rm -f planche.jpg
+          montage *.png -resize 620x620 -tile 4x -geometry +6+6 -background '#333' -quality 62 ../planche.jpg
+          echo PLANCHE-DEBUT; base64 -w 4000 ../planche.jpg; echo PLANCHE-FIN
   publication:
     needs: [apk, essai]
     if: github.ref_name == 'bsiptv'

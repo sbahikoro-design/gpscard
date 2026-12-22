@@ -1,7 +1,7 @@
 name: Compiler BSIPTV
 on:
   push:
-    branches: [bsiptv, bsiptv-v15]
+    branches: [bsiptv]
   workflow_dispatch:
 permissions:
   contents: write
@@ -62,8 +62,8 @@ jobs:
         run: |
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
           cd captures && rm -f planche.jpg
-          montage *.png -resize 560x560 -tile 4x -geometry +6+6 -background '#333' -quality 62 ../planche.jpg
-          echo PLANCHE-DEBUT; base64 -w 4000 ../planche.jpg; echo PLANCHE-FIN
+          montage *.png -resize 560x560 -tile 4x -geometry +6+6 -background '#333' -quality 62 ../planche.jpg || true
+          echo PLANCHE-DEBUT; base64 -w 4000 ../planche.jpg || true; echo PLANCHE-FIN
   publication:
     needs: [apk, essai]
     if: github.ref_name == 'bsiptv'

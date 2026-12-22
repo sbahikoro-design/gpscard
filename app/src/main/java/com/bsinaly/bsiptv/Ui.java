@@ -45,7 +45,8 @@ final class Ui {
 
     static RecyclerView vlist(Context c, int cols) {
         if (App.TV) {
-            VerticalGridView g = prep((VerticalGridView) android.view.LayoutInflater.from(c).inflate(R.layout.vgrid, null));
+            VerticalGridView g = prep(cols == 1 ? new VerticalGridView(c)
+                    : (VerticalGridView) android.view.LayoutInflater.from(c).inflate(R.layout.vgrid, null)); // grilles : Haut remonte aux pastilles
             g.setNumColumns(cols);
             if (cols == 1) {
                 // La rangée active vient se placer en haut, sous la chaîne à la une

@@ -1,6 +1,14 @@
 # BSIPTV
 Lecteur de chaînes TV en direct (IPTV) pour téléphone et Android TV — 5 736 chaînes gratuites + vos listes M3U / Xtream.
 
+## v15.0
+- **Nouveau design** aux couleurs du logo (bleu nuit, orange), icônes et police propres à l'appli, téléphone (droit ou couché) et Android TV.
+- **Accueil par rangées** : Reprendre, favoris, Côte d'Ivoire, Afrique, Sport, Infos, Films… Sur la télé, la chaîne choisie s'affiche en grand avec un **aperçu en direct** (sans le son, jamais sur un forfait limité).
+- **Recherche instantanée**, « Surprends-moi », réglages (qualité / économie de données, démarrage, masquer les chaînes hors ligne).
+- **Lecteur** : zapping entre toutes les catégories sans quitter, numéros de chaîne, dernière chaîne, minuterie, qualité, image dans l'image, balayage pour zapper.
+- **Robustesse** : reconnexion automatique, reprise au retour d'Internet, liens de secours regroupés par chaîne, mémoire des chaînes en panne (3 jours), mémoire plafonnée pour les petites box, certificats à jour pour les vieux Android (7+), rapport affiché après un plantage.
+- **Essais automatiques** à chaque compilation (`tools/essai.py`) : téléphone Android 14, téléphone Android 7 et Android TV 13 virtuels, parcours complet puis 4 500 actions au hasard ; pas de publication si l'appli plante.
+
 ## v14.3
 - **Test de lecture réel** à chaque compilation (`tools/check_streams.py`, ffprobe) : seules les chaînes africaines qui envoient vraiment image ou son sont confirmées, rangées de la plus rapide à la plus lente ; celles qui refusent l'accès ou ne répondent pas depuis les USA (souvent réservées à l'Afrique) sont gardées après, marquées ⚠ ; les liens morts (404, domaine inexistant, données invalides) sont retirés.
 - **🌍 Panafricaines** : Africa 24, Africanews, TV5Monde Africa, Trace Africa / Urban / Gospel, VOA Africa, Nolly Africa, AfroLand… ; Trace Ivoire en Côte d'Ivoire, Trace Naija au Nigeria.
@@ -25,14 +33,15 @@ Lecteur de chaînes TV en direct (IPTV) pour téléphone et Android TV — 5 736
 - Lecture plus robuste : agent VLC, redirections http↔https, flux TS, recalage automatique sur le direct.
 
 ## Touches dans le lecteur
-| Touche | Action |
-|---|---|
-| OK / Gauche | Liste de zapping |
-| Appui écran / Droite / Info | Barre de commandes (progression, volume, format…) |
-| Haut / Bas, CH+ / CH− | Chaîne précédente / suivante |
-| Menu | Ajouter / retirer des favoris |
-| Audio | Piste audio suivante |
+| Télécommande | Téléphone | Action |
+|---|---|---|
+| OK / Gauche | Appui long | Liste des chaînes (Gauche / Droite : autre catégorie) |
+| Haut / Bas, CH | Balayer de côté | Chaîne précédente / suivante |
+| Droite / Info | Un appui | Commandes |
+| 0 à 9 | | Aller au numéro |
+| Menu | Bouton cœur | Favori |
+| Retour rapide / Avance | Double appui à gauche / droite | −/+ 30 s (10 s au toucher) |
 
-APK : onglet **Releases** (tag `bsiptv-v14.0.N`).
+APK : onglet **Releases** (tag `bsiptv-v15.0.N`).
 
 © BSINALY – 0779687995

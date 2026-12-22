@@ -125,5 +125,12 @@ final class BrowseScreen extends Screen {
     }
 
     @Override
-    boolean takeFocus() { return (films ? subs : chips).requestFocus() || grid.requestFocus(); }
+    boolean takeFocus() {
+        // Le curseur se pose sur la pastille ouverte, pas sur la première
+        if (cat != null) {
+            Ui.select(chips, Math.max(0, cats.indexOf(cat)));
+            Ui.select(subs, sub == null ? 0 : cat.subs.indexOf(sub) + 1);
+        }
+        return (films ? subs : chips).requestFocus() || grid.requestFocus();
+    }
 }

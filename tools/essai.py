@@ -122,7 +122,7 @@ print("Résultats de lecture :"); [print("  ", r) for r in results()]
 if crashed(): sys.exit(1)
 print("Actions au hasard…", flush=True)
 for seed in (11, 22, 33):
-    sh(START); time.sleep(2)
+    sh(f"am force-stop {PKG}"); sh(START); time.sleep(8)
     mix = "--pct-nav 55 --pct-majornav 40 --pct-syskeys 0 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-appswitch 5 --pct-anyevent 0" if TV \
         else "--pct-touch 50 --pct-motion 30 --pct-nav 10 --pct-majornav 5 --pct-syskeys 0 --pct-appswitch 5 --pct-anyevent 0 --pct-rotation 0"
     r = sh(f"monkey -p {PKG} -s {seed} --throttle 90 {mix} 1500", 400)

@@ -57,6 +57,7 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
             ((TextView) v.findViewById(R.id.lab)).setText(TABS[i]);
             v.setContentDescription(TABS[i]);
             v.setOnClickListener(x -> {
+                if (n == tab) screens[n].top();
                 show(n);
                 if (App.TV || n == 3) screens[n].takeFocus();
             });

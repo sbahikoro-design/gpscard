@@ -53,6 +53,7 @@ final class HomeScreen extends Screen {
                 a.open(l, Math.max(0, l.indexOf(c)), "À la une", c.country != null ? "cc:" + c.country : Repo.CAT_ALL);
             });
             hero.view.findViewById(R.id.hLuck).setOnClickListener(v -> a.lucky());
+            if (!Ui.wide(a)) hero.portrait();
             list.setPadding(0, 0, 0, Ui.dp(a, 20));
         }
         box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -113,6 +114,12 @@ final class HomeScreen extends Screen {
     void focused(Channel c) { if (App.TV) hero.show(c); }
 
     @Override
+    void top() {
+        if (App.TV) Ui.select(list, 0);
+        else list.smoothScrollToPosition(0);
+    }
+
+    @Override
     void onShow() { hero.active(true); }
 
     @Override
@@ -145,14 +152,14 @@ final class HomeScreen extends Screen {
                 FrameLayout f = new FrameLayout(a);
                 if (hero.view.getParent() != null) ((ViewGroup) hero.view.getParent()).removeView(hero.view);
                 f.addView(hero.view, new FrameLayout.LayoutParams(-1, -1));
-                f.setLayoutParams(new RecyclerView.LayoutParams(-1, Ui.dp(a, Ui.wide(a) ? 240 : 290)));
+                f.setLayoutParams(new ViewGroup.MarginLayoutParams(-1, Ui.dp(a, Ui.wide(a) ? 240 : 340)));
                 return new RH(f);
             }
             LinearLayout box = new LinearLayout(a);
             box.setOrientation(LinearLayout.VERTICAL);
             box.setClipChildren(false);
             box.setClipToPadding(false);
-            box.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
+            box.setLayoutParams(new ViewGroup.MarginLayoutParams(-1, -2));
             box.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 4));
             RH h = new RH(box);
             h.title = new BsText(a);

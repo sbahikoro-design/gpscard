@@ -24,7 +24,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 /** Chaîne à la une. Sur la télé, elle suit la vignette choisie et montre un aperçu en direct, sans le son. */
 final class Hero {
     final View view;
-    private final View back;
+    private final View back, shade;
     private final ImageView logo;
     private final TextureView video;
     private final TextView where, name, now, next;
@@ -38,6 +38,7 @@ final class Hero {
     Hero(Context c, ViewGroup parent) {
         view = LayoutInflater.from(c).inflate(R.layout.hero, parent, false);
         back = view.findViewById(R.id.hBack);
+        shade = view.findViewById(R.id.hShade);
         logo = view.findViewById(R.id.hLogo);
         video = view.findViewById(R.id.hVideo);
         where = view.findViewById(R.id.hWhere);
@@ -56,6 +57,18 @@ final class Hero {
         next.setPadding(0, next.getPaddingTop(), heightPx * 5 / 4, 0);
     }
 
+    /** Téléphone tenu droit : le logo en haut, le texte en dessous. */
+    void portrait() {
+        Context c = view.getContext();
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Ui.dp(c, 210), Ui.dp(c, 112), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        p.topMargin = Ui.dp(c, 34);
+        logo.setLayoutParams(p);
+        android.widget.LinearLayout box = view.findViewById(R.id.hBox);
+        box.setGravity(Gravity.BOTTOM);
+        box.setPadding(box.getPaddingLeft(), 0, box.getPaddingRight(), Ui.dp(c, 12));
+        shade.setBackgroundResource(R.drawable.hero_shade_v);
+    }
+
     Channel channel() { return shown; }
 
     void show(Channel c) {
@@ -68,7 +81,7 @@ final class Hero {
                 + (q.isEmpty() ? "" : "  ·  " + q));
         Epg.Slot s = Epg.get(c.normId);
         int p = Epg.progress(s);
-        now.setText(p >= 0 ? s.nowTitle : Repo.isDown(c) ? "Ne répondait pas la dernière fois" : "Direct 24 h/24");
+        now.setText(p >= 0 ? s.nowTitle : Repo.isDown(c) ? "Ne répondait pas la dernière fois" : "Regarde ce qui passe en ce moment");
         prog.setVisibility(p >= 0 ? View.VISIBLE : View.GONE);
         prog.setProgress(Math.max(0, p));
         boolean n = s != null && s.nextTitle != null;

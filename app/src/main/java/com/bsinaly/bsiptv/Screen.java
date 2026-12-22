@@ -18,6 +18,9 @@ abstract class Screen {
 
     void onHide() {}
 
+    /** Onglet déjà ouvert touché une seconde fois : retour en haut. */
+    void top() {}
+
     boolean takeFocus() { return view.requestFocus(); }
 
     /** Retour : vrai si l'onglet l'a traité. */

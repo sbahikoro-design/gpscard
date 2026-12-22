@@ -2,7 +2,7 @@
 <View android:id="@+id/hBack" android:layout_width="match_parent" android:layout_height="match_parent"/>
 <ImageView android:id="@+id/hLogo" android:layout_width="230dp" android:layout_height="120dp" android:scaleType="fitCenter" android:layout_gravity="right|center_vertical" android:layout_marginRight="40dp"/>
 <TextureView android:id="@+id/hVideo" android:alpha="0" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="right"/>
-<View android:background="@drawable/hero_shade" android:layout_width="match_parent" android:layout_height="match_parent"/>
+<View android:id="@+id/hShade" android:background="@drawable/hero_shade" android:layout_width="match_parent" android:layout_height="match_parent"/>
 <LinearLayout android:id="@+id/hBox" android:orientation="vertical" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingLeft="20dp" android:paddingRight="20dp">
  <LinearLayout android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
   <com.bsinaly.bsiptv.BsText android:text="EN DIRECT" android:textSize="10sp" android:textStyle="bold" android:textColor="#FFFFFFFF" android:background="@drawable/pill_live" android:paddingLeft="7dp" android:paddingRight="7dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>

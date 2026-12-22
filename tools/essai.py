@@ -26,18 +26,20 @@ def shot(name, wait=1.0):
 def key(*ks, gap=0.5):
     for k in ks: sh(f"input keyevent {k}"); time.sleep(gap)
 
-def find(text):
+def find(text, last=False):
     sh("uiautomator dump /sdcard/u.xml")
     x = sh("cat /sdcard/u.xml")
+    hits = []
     for m in re.finditer(r"<node [^>]*>", x):
         t = m[0]
         if f'text="{text}"' in t or f'content-desc="{text}"' in t:
             b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', t).groups()))
-            return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+            hits.append(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
+    if hits: return hits[-1 if last else 0]
     print("  introuvable :", text); return None
 
-def tap(text):
-    p = find(text)
+def tap(text, last=False):
+    p = find(text, last)
     if p: sh(f"input tap {p[0]} {p[1]}")
     return p
 
@@ -55,7 +57,7 @@ def results():
     return [re.sub(r"^.*BSIPTV *: ", "", l) for l in log.splitlines() if "BSIPTV" in l and "beginning" not in l]
 
 subprocess.run(["adb", "install", "-r", "-g", "app-release.apk"], check=True)
-sh("settings put global window_animation_scale 1"); sh("logcat -c")
+sh("settings put secure immersive_mode_confirmations confirmed"); sh("logcat -c")
 subprocess.run(["adb", "logcat", "-c"])
 cat = "LEANBACK_LAUNCHER" if TV else "LAUNCHER"
 START = f"am start -W -a android.intent.action.MAIN -c android.intent.category.{cat} -n {PKG}/.MainActivity"
@@ -93,10 +95,10 @@ else:
     sh(f"input swipe {W//2} {H*3//4} {W//2} {H//4} 400"); shot("accueil_bas", 3)
     tap("Chaînes"); shot("chaines", 4)
     (sh(f"input swipe {W*3//4} {int(H*0.17)} {W//4} {int(H*0.17)} 300"), tap("Afrique")); shot("cote_ivoire", 4)
-    tap("Films"); shot("films", 3)
+    tap("Films", True); shot("films", 3)
     tap("Recherche"); time.sleep(1); sh("input text africa"); shot("recherche", 3)
     key("BACK"); tap("Réglages"); shot("reglages", 2)
-    tap("Accueil"); time.sleep(1); tap("Regarder") or tap("Surprends-moi"); shot("lecteur", 12)
+    tap("Accueil"); time.sleep(1); tap("Accueil"); time.sleep(2); tap("Regarder") or tap("Surprends-moi"); shot("lecteur", 12)
     sz = sh("dumpsys window displays"); m = re.search(r"cur=(\d+)x(\d+)", sz); w, h = (int(m[1]), int(m[2])) if m else (H, W)
     sh(f"input tap {w//2} {h//2}"); shot("commandes", 1.2)
     sh(f"input tap {w//2} {h//3}"); time.sleep(1)

@@ -39,6 +39,10 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(null); // l'écran est reconstruit depuis Repo, rien à restaurer
+        if (b == null && !isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())) {
+            finish(); // appli déjà ouverte derrière (souvent une chaîne en lecture) : on y revient, sans empiler
+            return;
+        }
         if (b != null) wanted = b.getInt("tab", 0);
         boolean side = Ui.wide(this);
         LinearLayout root = new LinearLayout(this);
@@ -206,6 +210,23 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
             return;
         }
         super.onBackPressed();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && tab >= 0 && Ui.wide(this)
+                && (k == android.view.KeyEvent.KEYCODE_DPAD_LEFT || k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            View f = getCurrentFocus();
+            boolean inNav = false;
+            for (View n : navs) inNav |= n.isFocused();
+            if (inNav && k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return screens[tab].takeFocus() || super.dispatchKeyEvent(e);
+            if (!inNav && f != null && k == android.view.KeyEvent.KEYCODE_DPAD_LEFT && !(f instanceof android.widget.EditText && ((android.widget.EditText) f).getSelectionStart() > 0)) {
+                View to = f.focusSearch(View.FOCUS_LEFT);
+                for (View n : navs) if (to == n) return navs[tab].requestFocus(); // toujours sur l'onglet ouvert
+            }
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     // ---------- Vignettes ----------

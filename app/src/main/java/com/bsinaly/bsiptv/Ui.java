@@ -30,6 +30,7 @@ final class Ui {
     static RecyclerView hlist(Context c) {
         if (App.TV) {
             HorizontalGridView g = prep(new HorizontalGridView(c));
+            g.setFocusOutAllowed(true, false); // Gauche sur la première vignette : on rejoint le menu
             g.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
             // La vignette choisie reste calée à gauche, la suite est toujours visible à droite
             g.setWindowAlignment(HorizontalGridView.WINDOW_ALIGN_HIGH_EDGE);
@@ -46,6 +47,8 @@ final class Ui {
     static RecyclerView vlist(Context c, int cols) {
         if (App.TV) {
             VerticalGridView g = prep(new VerticalGridView(c));
+            g.setFocusOutAllowed(true, false);
+            g.setFocusOutSideAllowed(true, false);
             g.setNumColumns(cols);
             if (cols == 1) {
                 // La rangée active vient se placer en haut, sous la chaîne à la une

@@ -38,6 +38,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     @Volatile private var tiltDeg = 0f
     private var sensors: SensorManager? = null
     private var chooser: ValueCallback<Array<Uri>>? = null
+    private var gone = false
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +52,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
         sensors = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#0B1530"))
+        // Le jeu est à l'écran : Android ne doit pas le sacrifier en premier quand la mémoire manque
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
         with(web.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true            // sauvegarde de la partie et des personnages
@@ -78,11 +81,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
             val mime = when (path.substringAfterLast('.', "")) {
                 "html" -> "text/html"
                 "js" -> "application/javascript"
+                "json" -> "application/json"
                 "mp3" -> "audio/mpeg"
                 "woff2" -> "font/woff2"
                 else -> "application/octet-stream"
             }
-            val text = mime.startsWith("text") || mime.endsWith("javascript")
+            val text = mime.startsWith("text") || mime.endsWith("javascript") || mime.endsWith("json")
             return try {
                 WebResourceResponse(mime, if (text) "utf-8" else null, assets.open(path))
             } catch (e: Exception) {
@@ -93,7 +97,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.host != HOST
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            // Mémoire saturée : on relance l'écran au lieu de fermer l'application
+            // Affichage arrêté par le système : on relance l'écran, le jeu reprend tout seul la partie
+            // enregistrée avec une image plus légère. La cause est transmise pour l'écran de pause.
+            lastEnd = if (Build.VERSION.SDK_INT >= 26 && detail.didCrash()) "affichage" else "mémoire"
+            gone = true
             recreate()
             return true
         }
@@ -164,6 +171,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
         @JavascriptInterface
         fun tilt(): Float = tiltDeg
 
+        /** Cause du dernier arrêt de l'affichage : « mémoire », « affichage » ou vide. */
+        @JavascriptInterface
+        fun end(): String = lastEnd
+
         @Suppress("DEPRECATION")
         @JavascriptInterface
         fun vibrate(ms: Int) {
@@ -209,10 +220,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
 
     override fun onPause() {
         // Pause + sauvegarde quand on quitte l'appli (appel, notification…)
-        web.evaluateJavascript("window.__pauseIfRacing&&__pauseIfRacing()", null)
+        if (!gone) web.evaluateJavascript("window.__pauseIfRacing&&__pauseIfRacing()", null)
         tts?.stop()
         sensors?.unregisterListener(this)
-        web.onPause()
+        if (!gone) web.onPause()
         super.onPause()
     }
 
@@ -227,6 +238,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
 
     override fun onDestroy() {
         tts?.shutdown()
+        (web.parent as? android.view.ViewGroup)?.removeView(web)
         web.destroy()
         super.onDestroy()
     }
@@ -240,5 +252,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     private companion object {
         const val HOST = "appassets.androidplatform.net"
         const val PICK = 71
+        @Volatile var lastEnd = ""
     }
 }

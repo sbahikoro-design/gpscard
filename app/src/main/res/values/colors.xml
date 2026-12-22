@@ -1,0 +1,5 @@
+<resources>
+<color name="bg">#FF070B16</color><color name="surface">#FF111A2E</color><color name="surface2">#FF1B2745</color>
+<color name="line">#FF2A3960</color><color name="text">#FFF4F6FB</color><color name="text2">#FF9DA9C3</color>
+<color name="accent">#FFFF8A1F</color><color name="onAccent">#FF1A0E00</color><color name="live">#FFE5322D</color><color name="green">#FF19A35B</color>
+</resources>

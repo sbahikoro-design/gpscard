@@ -1,936 +1,937 @@
 package com.bsinaly.bsiptv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.PictureInPictureParams;
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.media.AudioManager;
-import android.view.GestureDetector;
-import android.view.MotionEvent;
-import android.widget.FrameLayout;
-import android.widget.SeekBar;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Rational;
+import android.view.GestureDetector;
+import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.SurfaceView;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.BaseAdapter;
-import android.widget.Button;
-import android.widget.ListView;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
+import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
-import androidx.media3.common.MediaItem;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
-import androidx.media3.datasource.DefaultDataSource;
-import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
-import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
-import androidx.media3.extractor.DefaultExtractorsFactory;
-import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
+import androidx.recyclerview.widget.RecyclerView;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
 public class PlayerActivity extends Activity {
-    /** min, max, avant lecture, après coupure (ms) — Normal / Élevé / Maximum */
+    /** min, max, avant lecture, après coupure (ms) */
     private static final int[][] BUFFER = {
-            // Démarrage rapide : la lecture commence dès 1 à 2,5 s de vidéo reçue
-            {15000, 30000, 1000, 2500},
-            {30000, 60000, 1500, 4000},
-            {50000, 120000, 2500, 6000}};
-    /** Au-delà, une chaîne qui charge toujours est considérée en panne → lien de secours. */
-    private static final long START_TIMEOUT_MS = 15000;
-    private static final long ZAP_AUTO_HIDE_MS = 12000;
+            {15000, 30000, 800, 2000}, {30000, 60000, 1500, 4000}, {50000, 120000, 5000, 10000}};
+    private static final long START_TIMEOUT = 15000, STALL_TIMEOUT = 20000;
+    private static final int MAX_RETRY = 6;
+    private static final String[] ASPECT = {"Image entière", "Plein écran", "Étirée", "16:9", "4:3"};
+    private static WeakReference<PlayerActivity> current = new WeakReference<>(null);
+    private static long sleepAt = 0; // minuterie, gardée d'une chaîne à l'autre
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Handler h = new Handler(Looper.getMainLooper());
     private ExoPlayer player;
-    private List<Channel> channels;
-    private int position;
-    private int audioGroupIndex = -1;
-    private boolean warnedNoAudio = false;
-    private DefaultExtractorsFactory extractors;
-    private Channel playing;
-    private boolean everReady = false;
-    private int reconnects = 0;
-    private final HashSet<String> triedUrls = new HashSet<>();
-    private final Runnable startWatchdog = () -> {
-        if (player != null && !everReady) onChannelFailed("ne répond pas");
-    };
+    private List<Channel> channels = new ArrayList<>();
+    private String listTitle = "", listCat = "";
+    private int pos;
+    /** Chaîne affichée, et lien réellement ouvert (peut être un lien de secours). */
+    private Channel channel, stream;
+    private Channel previous;
+    private int altIndex, retries;
+    private boolean started, failed, wasPip;
+    private long startedAt;
+    private String digits = "";
 
-    private SurfaceView surface;
-    private TextView loading, chname;
-    private View zapPanel;
-    private ListView zapList;
-    private ZapAdapter zapAdapter;
-    private final Runnable hideName = () -> chname.setVisibility(View.GONE);
-    private final Runnable hideZapRunnable = this::hideZap;
-
-    // Barre de commandes
-    private static final long CTL_AUTO_HIDE_MS = 6000;
-    private static final String[] ASPECT_LABELS = {"Ajusté", "Remplir", "Étiré", "16:9", "4:3"};
-    private View controls;
+    private FrameLayout root;
+    private SurfaceView video;
+    private View wait, spin, failBtns, top, controls, zap;
+    private TextView waitTxt, pName, pNow, pNext, clock, timePos, timeDur, osd, zTitle, zCount;
+    private ProgressBar pProg;
     private SeekBar seek;
-    private TextView timePos, osd, volLabel;
-    private Button timeDur, bPlay, bMute, bAspect;
+    private ImageView bPlay, bMute, bFav;
+    private RecyclerView zList;
+    private ZapAdapter zapA;
+    private ArrayList<Cat> zCats = new ArrayList<>();
+    private int zCat;
+    private String zTitleNow = "", zIdNow = "";
     private AudioManager audio;
-    private boolean userSeeking = false;
-    private int aspectMode = 0;
-    private int volBeforeMute = -1;
-    private VideoSize lastVideoSize;
-    private final Runnable hideCtlRunnable = this::hideControls;
-    private final Runnable hideOsd = () -> osd.setVisibility(View.GONE);
-    private final Runnable progressTick = new Runnable() {
+    private ConnectivityManager net;
+    private ConnectivityManager.NetworkCallback netCb;
+    private VideoSize size;
+    private int aspect;
+    private boolean dragging;
+
+    private final Runnable tune = this::openStream;
+    private final Runnable startWatch = () -> { if (!started) broken(true); };
+    private final Runnable stallWatch = () -> { if (started) broken(true); };
+    private final Runnable hideBanner = () -> { if (controls.getVisibility() != View.VISIBLE) Ui.fade(top, false); };
+    private final Runnable hideControls = this::hideControls;
+    private final Runnable hideZap = this::hideZap;
+    private final Runnable digitGo = this::applyDigits;
+    private final Runnable hideOsd = new Runnable() { @Override public void run() { Ui.fade(osd, false); } };
+    private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            updateProgress();
-            if (controls.getVisibility() == View.VISIBLE) handler.postDelayed(this, 500);
+            progress();
+            if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
+                sleepAt = 0;
+                finish();
+                return;
+            }
+            h.postDelayed(this, 1000);
         }
     };
 
     @Override
     protected void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(null);
+        PlayerActivity old = current.get();
+        if (old != null && old != this) old.finish(); // jamais deux lecteurs en même temps
+        current = new WeakReference<>(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.activity_player);
-        surface = findViewById(R.id.player);
-        loading = findViewById(R.id.loading);
-        chname = findViewById(R.id.chname);
-        zapPanel = findViewById(R.id.zapPanel);
-        zapList = findViewById(R.id.zapList);
-        TextView zapTitle = findViewById(R.id.zapTitle);
-        Button audioBtn = findViewById(R.id.audioBtn);
+        immersive();
 
-        channels = Playlist.get();
-        position = getIntent().getIntExtra("position", 0);
-        if (channels == null || channels.isEmpty()) {
-            // L'appli a été relancée par le système : on revient proprement à la liste
+        channels = Repo.playing;
+        listTitle = Repo.playingTitle;
+        listCat = Repo.playingCat;
+        pos = b != null ? b.getInt("position") : getIntent().getIntExtra("position", 0);
+        if (channels.isEmpty()) { // appli relancée par Android : retour propre à l'accueil
             finish();
             return;
         }
-
-        zapTitle.setText("📺 " + Playlist.title() + "  ·  " + channels.size());
-        zapAdapter = new ZapAdapter();
-        zapList.setAdapter(zapAdapter);
-        zapList.setOnItemClickListener((p, v, i, id) -> {
-            hideZap();
-            if (i != position) playAt(i);
-        });
-        audioBtn.setOnClickListener(v -> cycleAudio());
-
-        setupControls();
-        setupGestures();
-
-        setupPlayer();
-        playAt(position);
+        pos = Math.max(0, Math.min(pos, channels.size() - 1));
+        audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        net = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        bind();
+        gestures();
+        channel = channels.get(pos);
+        previous = Repo.last();
+        if (previous == channel) previous = null;
     }
 
-    // ---------- Lecteur ----------
+    @Override
+    protected void onSaveInstanceState(Bundle o) { o.putInt("position", pos); }
 
-    private void setupPlayer() {
-        int bi = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getInt(MainActivity.KEY_BUFFER, 1);
-        if (bi < 0 || bi >= BUFFER.length) bi = 0;
-        int[] bf = BUFFER[bi];
+    @SuppressWarnings("deprecation")
+    private void immersive() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(p);
+        }
+    }
 
-        // Décodeurs : ceux du téléphone d'abord, puis FFmpeg (AC3, E-AC3, DTS, TrueHD…)
-        // quand le téléphone ne sait pas décoder le son → plus de films muets.
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-                .setEnableDecoderFallback(true);
+    @Override
+    public void onWindowFocusChanged(boolean on) {
+        super.onWindowFocusChanged(on);
+        if (on) immersive();
+    }
 
-        extractors = new DefaultExtractorsFactory()
-                .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
-                        | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS)
-                .setConstantBitrateSeekingEnabled(true);
+    // ---------- Écran ----------
 
-        player = new ExoPlayer.Builder(this, renderers)
-                .setLoadControl(new DefaultLoadControl.Builder()
-                        .setPrioritizeTimeOverSizeThresholds(true)
-                        .setBufferDurationsMs(bf[0], bf[1], bf[2], bf[3]).build())
+    private void on(int id, Runnable r) {
+        findViewById(id).setOnClickListener(v -> {
+            r.run();
+            if (controls.getVisibility() == View.VISIBLE) keepControls();
+        });
+    }
+
+    private void bind() {
+        root = findViewById(R.id.root);
+        video = findViewById(R.id.video);
+        wait = findViewById(R.id.wait);
+        spin = findViewById(R.id.spin);
+        waitTxt = findViewById(R.id.waitTxt);
+        failBtns = findViewById(R.id.failBtns);
+        top = findViewById(R.id.top);
+        controls = findViewById(R.id.controls);
+        zap = findViewById(R.id.zap);
+        pName = findViewById(R.id.pName);
+        pNow = findViewById(R.id.pNow);
+        pNext = findViewById(R.id.pNext);
+        pProg = findViewById(R.id.pProg);
+        clock = findViewById(R.id.clock);
+        timePos = findViewById(R.id.timePos);
+        timeDur = findViewById(R.id.timeDur);
+        seek = findViewById(R.id.seek);
+        osd = findViewById(R.id.osd);
+        bPlay = findViewById(R.id.bPlay);
+        bMute = findViewById(R.id.bMute);
+        bFav = findViewById(R.id.bFav);
+        zTitle = findViewById(R.id.zTitle);
+        zCount = findViewById(R.id.zCount);
+        findViewById(R.id.bBack).setVisibility(App.TV ? View.GONE : View.VISIBLE);
+        findViewById(R.id.bBack).setOnClickListener(v -> finish());
+
+        on(R.id.bList, () -> { hideControls(); showZap(); });
+        on(R.id.bPrev, () -> step(-1));
+        on(R.id.bNext, () -> step(1));
+        on(R.id.bRew, () -> jump(-10000));
+        on(R.id.bFwd, () -> jump(10000));
+        on(R.id.bPlay, this::togglePlay);
+        on(R.id.bFav, this::toggleFav);
+        on(R.id.bLast, this::lastChannel);
+        on(R.id.bMute, this::toggleMute);
+        on(R.id.bAudio, this::chooseAudio);
+        on(R.id.bQual, this::chooseQuality);
+        on(R.id.bTimer, this::chooseTimer);
+        on(R.id.bPip, this::pip);
+        on(R.id.bAspect, () -> {
+            aspect = (aspect + 1) % ASPECT.length;
+            Repo.prefs.edit().putInt("aspect", aspect).apply();
+            applyAspect();
+            osd(ASPECT[aspect]);
+        });
+        on(R.id.timeDur, () -> {
+            if (player != null && player.isCurrentMediaItemLive()) {
+                player.seekToDefaultPosition();
+                player.play();
+                osd("Retour au direct");
+            }
+        });
+        findViewById(R.id.bPip).setVisibility(canPip() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.fNext).setOnClickListener(v -> step(1));
+        findViewById(R.id.fRetry).setOnClickListener(v -> play(pos));
+        findViewById(R.id.fList).setOnClickListener(v -> showZap());
+        aspect = SettingsScreen.idx("aspect", 0, ASPECT.length);
+
+        seek.setKeyProgressIncrement(10);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int p, boolean user) {
+                if (!user || player == null) return;
+                long d = player.getDuration();
+                if (d == C.TIME_UNSET || d <= 0) return;
+                timePos.setText(fmt(d * p / 1000));
+                if (!dragging) player.seekTo(d * p / 1000);
+                keepControls();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) { dragging = true; h.removeCallbacks(hideControls); }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+                dragging = false;
+                if (player != null && player.getDuration() > 0) player.seekTo(player.getDuration() * s.getProgress() / 1000);
+                keepControls();
+            }
+        });
+
+        zapA = new ZapAdapter(this::zapPick, i -> {
+            Channel c = zapA.list.get(i);
+            osd(Repo.toggleFav(c) ? "Ajoutée aux favoris" : "Retirée des favoris");
+            icons();
+        });
+        zList = Ui.vlist(this, 1);
+        if (App.TV) {
+            androidx.leanback.widget.VerticalGridView g = (androidx.leanback.widget.VerticalGridView) zList;
+            g.setWindowAlignmentOffsetPercent(40);
+            g.setItemAlignmentOffsetPercent(50);
+        }
+        zList.setClipChildren(true);
+        zList.setPadding(0, 0, 0, Ui.dp(this, 20));
+        zList.setAdapter(zapA);
+        zList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrolled(RecyclerView r, int x, int y) { if (zap.getVisibility() == View.VISIBLE) keepZap(); }
+        });
+        ((FrameLayout) findViewById(R.id.zBox)).addView(zList, new FrameLayout.LayoutParams(-1, -1));
+        findViewById(R.id.zPrev).setOnClickListener(v -> zapCat(-1));
+        findViewById(R.id.zNext).setOnClickListener(v -> zapCat(1));
+        root.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
+            if (r - l != or - ol || bt - t != ob - ot) root.post(this::applyAspect);
+        });
+        int zw = Math.min(Ui.dp(this, 400), getResources().getDisplayMetrics().widthPixels * 7 / 10);
+        zap.getLayoutParams().width = zw;
+    }
+
+    // ---------- Lecture ----------
+
+    private void createPlayer() {
+        int[] b = BUFFER[SettingsScreen.idx("buffer", 1, 3)];
+        player = new ExoPlayer.Builder(this, Streams.renderers(this))
+                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(b[0], b[1], b[2], b[3])
+                        .setPrioritizeTimeOverSizeThresholds(!App.TV && b[1] < 100000).build())
+                // Coupe ou baisse le son lors d'un appel, met en pause quand le casque se débranche
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+                .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(C.WAKE_MODE_NONE)
                 .build();
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setPreferredAudioLanguages("fr", "fra", "fre", "en")
-                .build());
-        player.setVideoSurfaceView(surface);
+                .setPreferredAudioLanguages("fr", "fra", "fre", "en").build());
+        applyQuality();
+        player.setVideoSurfaceView(video);
         player.addListener(new Player.Listener() {
             @Override
-            public void onPlaybackStateChanged(int state) {
-                if (state == Player.STATE_BUFFERING) {
-                    loading.setText("Chargement...");
-                    loading.setVisibility(View.VISIBLE);
-                } else if (state == Player.STATE_READY) {
-                    loading.setVisibility(View.GONE);
-                    everReady = true;
-                    handler.removeCallbacks(startWatchdog);
-                } else if (state == Player.STATE_ENDED) {
-                    loading.setText("Flux terminé.\nOK : liste des chaînes");
-                    loading.setVisibility(View.VISIBLE);
+            public void onPlaybackStateChanged(int s) {
+                h.removeCallbacks(stallWatch);
+                if (s == Player.STATE_READY) {
+                    h.removeCallbacks(startWatch);
+                    if (!started) {
+                        started = true;
+                        startedAt = SystemClock.elapsedRealtime();
+                        Repo.mark(channel, true);
+                    }
+                    failed = false;
+                    wait.setVisibility(View.GONE);
+                } else if (s == Player.STATE_BUFFERING) {
+                    waiting(started ? "" : channel.name);
+                    if (started) h.postDelayed(stallWatch, STALL_TIMEOUT);
+                } else if (s == Player.STATE_ENDED) {
+                    // Un direct ne se termine pas : le serveur a coupé, on se reconnecte
+                    if (player != null && player.getDuration() != C.TIME_UNSET && !player.isCurrentMediaItemLive()
+                            && player.getDuration() > 60000) fail("La vidéo est terminée.");
+                    else broken(false);
                 }
+                icons();
             }
 
             @Override
             public void onPlayerError(PlaybackException e) {
                 if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && player != null) {
-                    // Direct en retard : on se recale sur le direct
                     player.seekToDefaultPosition();
                     player.prepare();
                     return;
                 }
-                onChannelFailed("erreur");
+                broken(false);
             }
 
             @Override
-            public void onTracksChanged(Tracks tracks) {
-                checkAudio(tracks);
+            public void onTracksChanged(Tracks t) {
+                boolean has = false, ok = false;
+                for (Tracks.Group g : t.getGroups()) if (g.getType() == C.TRACK_TYPE_AUDIO) { has = true; ok |= g.isSupported(); }
+                if (has && !ok) osd("Le son de cette chaîne n'est pas lisible ici");
             }
 
             @Override
-            public void onVideoSizeChanged(VideoSize size) {
-                lastVideoSize = size;
-                applyAspect();
-            }
+            public void onVideoSizeChanged(VideoSize s) { size = s; applyAspect(); }
 
             @Override
-            public void onIsPlayingChanged(boolean playing) {
-                updatePlayButton();
-            }
+            public void onRenderedFirstFrame() { android.util.Log.i("BSIPTV", "IMAGE OK " + channel.name); }
+
+            @Override
+            public void onIsPlayingChanged(boolean p) { icons(); }
         });
-        player.setPlayWhenReady(true);
     }
 
-    private void playAt(int i) {
-        if (player == null || channels.isEmpty()) return;
-        if (i < 0) i = channels.size() - 1;
-        if (i >= channels.size()) i = 0;
-        position = i;
-        audioGroupIndex = -1;
-        warnedNoAudio = false;
-        lastVideoSize = null;
-        // On oublie le choix de piste audio de la chaîne précédente
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build());
-        showName();
-        Channel c = channels.get(i);
-        recordWatched(c.url);
-        triedUrls.clear();
-        reconnects = 0;
-        startStream(c);
-        if (zapAdapter != null) zapAdapter.notifyDataSetChanged();
-    }
-
-    /** Lance un flux avec les en-têtes que son serveur exige (agent, page d'origine). */
-    private void startStream(Channel c) {
-        playing = c;
-        everReady = false;
-        triedUrls.add(c.url);
-        loading.setText("Chargement...");
-        loading.setVisibility(View.VISIBLE);
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent(c.userAgent != null && c.userAgent.length() > 0 ? c.userAgent : Epg.UA)
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(10000)
-                .setReadTimeoutMs(15000);
-        if (c.referer != null && c.referer.length() > 0) {
-            java.util.HashMap<String, String> h = new java.util.HashMap<>();
-            h.put("Referer", c.referer);
-            String origin = c.referer.replaceAll("^(https?://[^/]+).*$", "$1");
-            h.put("Origin", origin);
-            http.setDefaultRequestProperties(h);
-        }
-        MediaItem.Builder mb = new MediaItem.Builder().setUri(c.url);
-        String low = c.url.toLowerCase(Locale.ROOT);
-        if (low.contains("m3u8")) mb.setMimeType(MimeTypes.APPLICATION_M3U8);
-        else if (low.contains(".mpd")) mb.setMimeType(MimeTypes.APPLICATION_MPD);
-        player.setMediaSource(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http), extractors)
-                .createMediaSource(mb.build()));
-        player.prepare();
-        player.play();
-        handler.removeCallbacks(startWatchdog);
-        handler.postDelayed(startWatchdog, START_TIMEOUT_MS);
-    }
-
-    /** Chaîne en panne : on essaie un autre lien de la même chaîne, sinon on prévient. */
-    private void onChannelFailed(String why) {
-        handler.removeCallbacks(startWatchdog);
-        if (playing != null && everReady && reconnects < 3) {
-            // Coupure en cours de lecture : on se reconnecte au même flux
-            reconnects++;
-            final Channel c = playing;
-            loading.setText("Reconnexion…");
-            loading.setVisibility(View.VISIBLE);
-            handler.postDelayed(() -> { if (player != null && playing == c) startStream(c); }, 1500);
-            return;
-        }
-        if (playing != null && !everReady) {
-            Channel alt = findAlternate(playing);
-            if (alt != null) {
-                loading.setText("Lien de secours…");
-                loading.setVisibility(View.VISIBLE);
-                startStream(alt);
-                return;
-            }
-        }
+    /** Choisit une chaîne de la liste ; le flux s'ouvre après un court délai pour zapper vite sans tout charger. */
+    private void play(int i) {
+        if (channels.isEmpty()) return;
+        int n = channels.size();
+        pos = ((i % n) + n) % n;
+        Channel c = channels.get(pos);
+        if (channel != null && c != channel) previous = channel;
+        channel = c;
+        altIndex = 0;
+        retries = 0;
+        failed = false;
+        stream = c;
+        started = false;
+        h.removeCallbacks(startWatch);
+        h.removeCallbacks(stallWatch);
         if (player != null) player.stop();
-        loading.setText(("ne répond pas".equals(why) ? "Cette chaîne ne répond pas." : "Chaîne indisponible pour le moment.")
-                + "\nHaut / Bas : chaîne suivante  ·  OK : liste");
-        loading.setVisibility(View.VISIBLE);
+        waiting(c.name);
+        banner();
+        h.removeCallbacks(tune);
+        h.postDelayed(tune, 280);
     }
 
-    private static String baseName(String n) {
-        if (n == null) return "";
-        return Genres.simplify(n.replaceAll("\\(.*?\\)|\\[.*?\\]", "")).replaceAll("[^a-z0-9]", "");
-    }
-
-    private Channel findAlternate(Channel c) {
-        String id = c.normId, bn = baseName(c.name);
-        for (Channel o : channels) {
-            if (o.url == null || triedUrls.contains(o.url)) continue;
-            boolean same = (id != null && id.length() > 0 && id.equals(o.normId))
-                    || (bn.length() > 2 && bn.equals(baseName(o.name)));
-            if (same) return o;
+    private void step(int d) {
+        // On saute les chaînes connues comme hors ligne
+        int n = channels.size(), i = pos;
+        for (int k = 0; k < n; k++) {
+            i = ((i + d) % n + n) % n;
+            if (!Repo.isDown(channels.get(i))) break;
         }
-        return null;
+        play(i);
     }
 
-    // ---------- Son ----------
-
-    private List<Tracks.Group> audioGroups() {
-        ArrayList<Tracks.Group> out = new ArrayList<>();
-        if (player == null) return out;
-        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
-            if (g.getType() == C.TRACK_TYPE_AUDIO) out.add(g);
-        }
-        return out;
-    }
-
-    private void checkAudio(Tracks tracks) {
-        if (warnedNoAudio) return;
-        boolean hasAudio = false, playable = false;
-        String codec = null;
-        for (Tracks.Group g : tracks.getGroups()) {
-            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
-            hasAudio = true;
-            if (g.isSupported()) playable = true;
-            if (codec == null && g.length > 0) codec = g.getTrackFormat(0).sampleMimeType;
-        }
-        if (hasAudio && !playable) {
-            warnedNoAudio = true;
-            toastBig("🔇 Format du son non pris en charge" + (codec != null ? " (" + codec.replace("audio/", "") + ")" : ""));
+    private void openStream() {
+        if (player == null || stream == null) return;
+        started = false;
+        h.removeCallbacks(startWatch);
+        h.removeCallbacks(stallWatch);
+        size = null;
+        try {
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build());
+            player.setMediaSource(Streams.source(this, stream));
+            player.prepare();
+            player.play();
+            h.postDelayed(startWatch, START_TIMEOUT);
+            Repo.watched(channel);
+        } catch (Throwable t) {
+            broken(false);
         }
     }
 
-    /** Passe à la piste audio suivante (langue ou version du son). */
-    private void cycleAudio() {
-        List<Tracks.Group> groups = audioGroups();
-        ArrayList<Tracks.Group> ok = new ArrayList<>();
-        for (Tracks.Group g : groups) if (g.isSupported()) ok.add(g);
-        if (ok.isEmpty()) {
-            toastBig(groups.isEmpty() ? "🔇 Cette chaîne n'a pas de son" : "🔇 Format du son non pris en charge");
+    private boolean online() {
+        return net == null || net.getActiveNetwork() != null;
+    }
+
+    private boolean validated() {
+        if (net == null) return true;
+        android.net.NetworkCapabilities c = net.getNetworkCapabilities(net.getActiveNetwork());
+        return c == null || c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    /** Coupure ou panne : reconnexion si ça marchait, sinon lien de secours, sinon message clair. */
+    private void broken(boolean silent) {
+        h.removeCallbacks(startWatch);
+        h.removeCallbacks(stallWatch);
+        h.removeCallbacks(tune);
+        if (player == null) return;
+        if (started && SystemClock.elapsedRealtime() - startedAt > 30000) retries = 0;
+        boolean worked = started || retries > 0;
+        player.stop();
+        if (!online()) {
+            fail("Pas de connexion Internet.\nLa lecture reprendra dès son retour.");
             return;
         }
-        if (ok.size() == 1) {
-            toastBig("🔊 Une seule piste audio : " + describe(ok.get(0).getTrackFormat(0)));
+        if (worked && retries < MAX_RETRY) {
+            retries++;
+            waiting("Reconnexion…");
+            h.postDelayed(tune, Math.min(8000, 1000L * retries));
             return;
         }
-        int cur = audioGroupIndex;
-        if (cur < 0) {
-            for (int k = 0; k < ok.size(); k++) if (ok.get(k).isSelected()) cur = k;
+        if (altIndex < channel.alts.size()) {
+            stream = channel.alts.get(altIndex++);
+            retries = 0;
+            waiting("Essai d'un autre lien…");
+            h.post(tune);
+            return;
         }
-        int next = (cur + 1) % ok.size();
-        audioGroupIndex = next;
-        Tracks.Group g = ok.get(next);
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), 0))
-                .build());
-        toastBig("🔊 Piste " + (next + 1) + "/" + ok.size() + " : " + describe(g.getTrackFormat(0)));
-    }
-
-    private static String describe(Format f) {
-        StringBuilder sb = new StringBuilder();
-        if (f.label != null) sb.append(f.label);
-        else if (f.language != null && !"und".equals(f.language)) sb.append(new Locale(f.language).getDisplayLanguage(Locale.FRENCH));
-        else sb.append("Son");
-        if (f.sampleMimeType != null) sb.append(" (").append(f.sampleMimeType.replace("audio/", "")).append(")");
-        return sb.toString();
-    }
-
-    private void toastBig(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
-    }
-
-    // ---------- Historique et favoris ----------
-
-    private void recordWatched(String url) {
-        if (url == null) return;
-        SharedPreferences p = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE);
-        String old = p.getString(MainActivity.KEY_RECENTS, "");
-        ArrayList<String> list = new ArrayList<>();
-        list.add(url);
-        if (old.length() > 0) {
-            for (String u : old.split("\n")) {
-                if (u.length() > 0 && !u.equals(url) && list.size() < 40) list.add(u);
-            }
+        if (!validated()) { // forfait épuisé ou Wi-Fi sans Internet : la chaîne n'y est pour rien
+            fail("Internet ne répond pas.\nVérifie ta connexion ou ton forfait.");
+            return;
         }
-        p.edit().putString("last_url", url).putString(MainActivity.KEY_RECENTS, String.join("\n", list)).apply();
+        Repo.mark(channel, false);
+        android.util.Log.i("BSIPTV", "HORS LIGNE " + channel.name);
+        fail(channel.name + (silent ? " ne répond pas." : " n'est pas disponible en ce moment."));
     }
 
-    private void toggleFavCurrent() {
-        if (position < 0 || position >= channels.size()) return;
-        String url = channels.get(position).url;
-        if (url == null) return;
-        SharedPreferences p = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE);
-        HashSet<String> favs = new HashSet<>(p.getStringSet(MainActivity.KEY_FAVS, new HashSet<>()));
-        String msg;
-        if (favs.contains(url)) {
-            favs.remove(url);
-            msg = "Retiré des favoris";
-        } else {
-            favs.add(url);
-            msg = "⭐ Ajouté aux favoris";
-        }
-        p.edit().putStringSet(MainActivity.KEY_FAVS, favs).apply();
-        chname.setText(msg);
-        chname.setVisibility(View.VISIBLE);
-        handler.removeCallbacks(hideName);
-        handler.postDelayed(hideName, 2500);
+    private void waiting(String t) {
+        failed = false;
+        spin.setVisibility(View.VISIBLE);
+        failBtns.setVisibility(View.GONE);
+        waitTxt.setText(t);
+        wait.setVisibility(View.VISIBLE);
     }
 
-    // ---------- Bandeau du nom de la chaîne ----------
-
-    private void showName() {
-        if (position < 0 || position >= channels.size()) return;
-        Channel c = channels.get(position);
-        StringBuilder sb = new StringBuilder();
-        sb.append(position + 1).append(".  ").append(c.name);
-        Epg.Slot s = Epg.get(c.normId);
-        if (s != null) {
-            if (s.nowTitle != null) {
-                sb.append("\n● En ce moment : ").append(s.nowTitle);
-                if (s.nowStop > 0) sb.append("  (→ ").append(Epg.hhmm(s.nowStop)).append(")");
-            }
-            if (s.nextTitle != null) {
-                sb.append("\n○ À suivre : ").append(s.nextTitle);
-                if (s.nextStart > 0) sb.append("  (").append(Epg.hhmm(s.nextStart)).append(")");
-            }
-        }
-        sb.append("\nOK : liste des chaînes  ·  ► : commandes");
-        chname.setText(sb.toString());
-        chname.setVisibility(View.VISIBLE);
-        handler.removeCallbacks(hideName);
-        handler.postDelayed(hideName, 4000);
+    private void fail(String t) {
+        failed = true;
+        spin.setVisibility(View.GONE);
+        waitTxt.setText(t);
+        failBtns.setVisibility(inPip() ? View.GONE : View.VISIBLE);
+        wait.setVisibility(View.VISIBLE);
+        hideControls();
+        if (zap.getVisibility() != View.VISIBLE) findViewById(R.id.fNext).requestFocus();
     }
 
-    // ---------- Barre de commandes ----------
+    // ---------- Bandeau et commandes ----------
 
-    private void setupControls() {
-        audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        controls = findViewById(R.id.controls);
-        seek = findViewById(R.id.seek);
-        timePos = findViewById(R.id.timePos);
-        timeDur = findViewById(R.id.timeDur);
-        osd = findViewById(R.id.osd);
-        volLabel = findViewById(R.id.volLabel);
-        bPlay = findViewById(R.id.bPlay);
-        bMute = findViewById(R.id.bMute);
-        bAspect = findViewById(R.id.bAspect);
-        seek.setKeyProgressIncrement(10);
-
-        bPlay.setOnClickListener(v -> togglePlay());
-        findViewById(R.id.bRew).setOnClickListener(v -> seekBy(-10000));
-        findViewById(R.id.bFwd).setOnClickListener(v -> seekBy(10000));
-        findViewById(R.id.bVolDown).setOnClickListener(v -> changeVolume(-1));
-        findViewById(R.id.bVolUp).setOnClickListener(v -> changeVolume(1));
-        bMute.setOnClickListener(v -> toggleMute());
-        bAspect.setOnClickListener(v -> {
-            aspectMode = (aspectMode + 1) % ASPECT_LABELS.length;
-            getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).edit().putInt("aspect", aspectMode).apply();
-            applyAspect();
-            showOsd("⛶ " + ASPECT_LABELS[aspectMode]);
-        });
-        findViewById(R.id.bAudio).setOnClickListener(v -> cycleAudio());
-        findViewById(R.id.bList).setOnClickListener(v -> {
-            hideControls();
-            showZap();
-        });
-        findViewById(R.id.bFav).setOnClickListener(v -> toggleFavCurrent());
-        timeDur.setOnClickListener(v -> {
-            // « DIRECT » : revenir au direct
-            if (player != null && player.isCurrentMediaItemLive()) {
-                player.seekToDefaultPosition();
-                player.play();
-                showOsd("● Retour au direct");
-            }
-        });
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
-                if (!fromUser || player == null) return;
-                long d = player.getDuration();
-                if (d == C.TIME_UNSET || d <= 0) return;
-                long to = d * p / 1000;
-                timePos.setText(fmt(to));
-                if (!userSeeking) player.seekTo(to); // télécommande : Gauche / Droite
-                armCtlTimer();
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {
-                userSeeking = true;
-                handler.removeCallbacks(hideCtlRunnable);
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-                userSeeking = false;
-                if (player != null) {
-                    long d = player.getDuration();
-                    if (d != C.TIME_UNSET && d > 0) player.seekTo(d * sb.getProgress() / 1000);
-                }
-                armCtlTimer();
-            }
-        });
-        aspectMode = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getInt("aspect", 0);
-        if (aspectMode < 0 || aspectMode >= ASPECT_LABELS.length) aspectMode = 0;
-        bAspect.setText("⛶ " + ASPECT_LABELS[aspectMode]);
-        updateVolumeLabel();
+    private void info() {
+        pName.setText(channel.name);
+        ImageLoader.tile(channel, findViewById(R.id.tile), findViewById(R.id.logo), findViewById(R.id.mono), 9);
+        Epg.Slot s = Epg.get(channel.normId);
+        int p = Epg.progress(s);
+        pNow.setText(p >= 0 ? s.nowTitle + "  ·  jusqu'à " + Epg.hhmm(s.nowStop) : listTitle + "  ·  " + (pos + 1) + " sur " + channels.size());
+        pProg.setVisibility(p >= 0 ? View.VISIBLE : View.GONE);
+        pProg.setProgress(Math.max(0, p));
+        boolean n = s != null && s.nextTitle != null;
+        pNext.setText(n ? "À suivre à " + Epg.hhmm(s.nextStart) + " : " + s.nextTitle : "");
+        pNext.setVisibility(n ? View.VISIBLE : View.GONE);
+        clock.setText(new java.text.SimpleDateFormat("HH:mm", Locale.FRANCE).format(new Date()));
+        icons();
     }
 
-    private boolean controlsVisible() {
-        return controls.getVisibility() == View.VISIBLE;
+    private void banner() {
+        info();
+        Ui.fade(top, true);
+        h.removeCallbacks(hideBanner);
+        h.postDelayed(hideBanner, 4500);
     }
 
-    private void showControls(boolean focusPlay) {
-        if (zapVisible()) hideZap();
-        controls.setVisibility(View.VISIBLE);
-        updateProgress();
-        updatePlayButton();
-        updateVolumeLabel();
-        if (focusPlay) bPlay.requestFocus();
-        handler.removeCallbacks(progressTick);
-        handler.post(progressTick);
-        armCtlTimer();
+    private void icons() {
+        if (channel == null) return;
+        boolean playing = player != null && player.getPlayWhenReady();
+        bPlay.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        bFav.setImageResource(Repo.isFav(channel) ? R.drawable.ic_fav : R.drawable.ic_fav_off);
+        bMute.setImageResource(player != null && player.getVolume() == 0f ? R.drawable.ic_mute : R.drawable.ic_vol);
+        findViewById(R.id.bLast).setEnabled(previous != null);
+    }
+
+    private boolean controlsOn() { return controls.getVisibility() == View.VISIBLE; }
+
+    private void showControls() {
+        if (zap.getVisibility() == View.VISIBLE) hideZap();
+        info();
+        progress();
+        h.removeCallbacks(hideBanner);
+        Ui.fade(top, true);
+        Ui.fade(controls, true);
+        controls.post(() -> { if (App.TV || !root.isInTouchMode()) bPlay.requestFocus(); });
+        keepControls();
     }
 
     private void hideControls() {
-        handler.removeCallbacks(hideCtlRunnable);
-        handler.removeCallbacks(progressTick);
-        controls.setVisibility(View.GONE);
+        h.removeCallbacks(hideControls);
+        h.removeCallbacks(hideBanner);
+        Ui.fade(controls, false);
+        Ui.fade(top, false);
+        root.requestFocus();
     }
 
-    private void armCtlTimer() {
-        handler.removeCallbacks(hideCtlRunnable);
-        handler.postDelayed(hideCtlRunnable, CTL_AUTO_HIDE_MS);
+    private void keepControls() {
+        h.removeCallbacks(hideControls);
+        h.postDelayed(hideControls, 6000);
+    }
+
+    private void progress() {
+        if (player == null || !controlsOn()) return;
+        long d = player.getDuration(), p = player.getCurrentPosition();
+        boolean live = player.isCurrentMediaItemLive() || d == C.TIME_UNSET;
+        boolean can = d != C.TIME_UNSET && d > 0 && player.isCurrentMediaItemSeekable();
+        seek.setEnabled(can);
+        seek.setFocusable(can);
+        timeDur.setFocusable(live && can);
+        findViewById(R.id.bRew).setEnabled(can);
+        findViewById(R.id.bFwd).setEnabled(can);
+        if (!dragging) {
+            seek.setProgress(can ? (int) (p * 1000 / d) : 1000);
+            seek.setSecondaryProgress(can ? (int) (player.getBufferedPosition() * 1000 / d) : 0);
+            timePos.setText(live ? (can && d - p > 30000 ? "−" + fmt(d - p) : "") : fmt(p));
+        }
+        timeDur.setText(live ? "● DIRECT" : fmt(d));
+        clock.setText(new java.text.SimpleDateFormat("HH:mm", Locale.FRANCE).format(new Date()));
+    }
+
+    private static String fmt(long ms) {
+        long t = Math.max(0, ms / 1000), hh = t / 3600;
+        return hh > 0 ? String.format(Locale.US, "%d:%02d:%02d", hh, t % 3600 / 60, t % 60) : String.format(Locale.US, "%02d:%02d", t / 60, t % 60);
+    }
+
+    private void osd(String s) {
+        osd.setText(s);
+        Ui.fade(osd, true);
+        h.removeCallbacks(hideOsd);
+        h.postDelayed(hideOsd, 1500);
     }
 
     private void togglePlay() {
         if (player == null) return;
-        if (player.isPlaying()) {
-            player.pause();
-            showOsd("⏸ Pause");
-        } else {
-            if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
-            if (player.getPlaybackState() == Player.STATE_ENDED) player.seekToDefaultPosition();
+        if (failed) { play(pos); return; }
+        if (player.getPlayWhenReady()) { player.pause(); osd("Pause"); }
+        else {
+            if (player.isCurrentMediaItemLive() && !player.isCurrentMediaItemSeekable()) player.seekToDefaultPosition();
             player.play();
-            showOsd("▶ Lecture");
+            osd("Lecture");
         }
-        updatePlayButton();
     }
 
-    private void updatePlayButton() {
-        if (bPlay == null || player == null) return;
-        bPlay.setText(player.getPlayWhenReady() ? "⏸ Pause" : "▶ Lecture");
-    }
-
-    private void seekBy(long ms) {
-        if (player == null || !player.isCurrentMediaItemSeekable()) {
-            showOsd("Avance / retour impossible sur ce flux");
+    private void jump(long ms) {
+        if (player == null || !player.isCurrentMediaItemSeekable() || player.getDuration() == C.TIME_UNSET) {
+            osd("Ce direct ne permet pas d'avancer ou de reculer");
             return;
         }
-        long d = player.getDuration();
-        long to = Math.max(0, player.getCurrentPosition() + ms);
-        if (d != C.TIME_UNSET && d > 0) to = Math.min(to, d);
-        player.seekTo(to);
-        showOsd((ms < 0 ? "⏪ " : "⏩ ") + fmt(to));
-        updateProgress();
+        player.seekTo(Math.max(0, Math.min(player.getDuration(), player.getCurrentPosition() + ms)));
+        osd((ms < 0 ? "− " : "+ ") + Math.abs(ms) / 1000 + " s");
+        progress();
     }
 
-    private void updateProgress() {
-        if (player == null || seek == null) return;
-        long d = player.getDuration();
-        long pos = player.getCurrentPosition();
-        boolean live = player.isCurrentMediaItemLive();
-        boolean seekable = d != C.TIME_UNSET && d > 0 && player.isCurrentMediaItemSeekable();
-        seek.setEnabled(seekable);
-        if (seekable) {
-            if (!userSeeking) {
-                seek.setProgress((int) (pos * 1000 / d));
-                seek.setSecondaryProgress((int) (player.getBufferedPosition() * 1000 / d));
-            }
-            if (live) {
-                long behind = Math.max(0, d - pos);
-                timePos.setText(behind < 15000 ? "● DIRECT" : "−" + fmt(behind));
-                timeDur.setText("● DIRECT");
-            } else {
-                if (!userSeeking) timePos.setText(fmt(pos));
-                timeDur.setText(fmt(d));
-            }
-        } else {
-            seek.setProgress(live ? 1000 : 0);
-            seek.setSecondaryProgress(0);
-            timePos.setText(live ? "● DIRECT" : fmt(pos));
-            timeDur.setText(live ? "● DIRECT" : "--:--");
+    private void toggleFav() {
+        osd(Repo.toggleFav(channel) ? "Ajoutée aux favoris" : "Retirée des favoris");
+        icons();
+    }
+
+    private void lastChannel() {
+        if (previous == null) return;
+        int i = channels.indexOf(previous);
+        if (i < 0) { // elle vient d'une autre liste
+            channels = new ArrayList<>(channels);
+            channels.add(pos + 1, previous);
+            i = pos + 1;
         }
-    }
-
-    private static String fmt(long ms) {
-        long t = Math.max(0, ms / 1000);
-        long h = t / 3600, m = (t % 3600) / 60, sec = t % 60;
-        return h > 0 ? String.format(Locale.US, "%d:%02d:%02d", h, m, sec)
-                : String.format(Locale.US, "%02d:%02d", m, sec);
-    }
-
-    // ---------- Volume ----------
-
-    private void changeVolume(int dir) {
-        if (audio == null) return;
-        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                dir > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
-        volBeforeMute = -1;
-        updateVolumeLabel();
-        showOsd("🔊 " + volumePercent() + " %");
+        play(i);
     }
 
     private void toggleMute() {
-        if (audio == null) return;
-        int cur = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
-        if (cur > 0) {
-            volBeforeMute = cur;
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0);
-            showOsd("🔇 Son coupé");
-        } else {
-            int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, volBeforeMute > 0 ? volBeforeMute : Math.max(1, max / 2), 0);
-            volBeforeMute = -1;
-            showOsd("🔊 " + volumePercent() + " %");
+        if (player == null) return;
+        boolean mute = player.getVolume() > 0f;
+        player.setVolume(mute ? 0f : 1f);
+        osd(mute ? "Son coupé" : "Son rétabli");
+        icons();
+    }
+
+    private void volume(int d) {
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, d > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+        if (d > 0 && player != null && player.getVolume() == 0f) player.setVolume(1f);
+        showVolume();
+    }
+
+    private void showVolume() {
+        int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        osd("Volume " + Math.round(100f * audio.getStreamVolume(AudioManager.STREAM_MUSIC) / max) + " %");
+        icons();
+    }
+
+    private void choose(String title, String[] items, int sel, final ZapAdapter.Pick r) {
+        AlertDialog d = new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(items, sel, (x, i) -> {
+            r.pick(i);
+            x.dismiss();
+        }).setNegativeButton("Fermer", null).create();
+        d.setOnDismissListener(x -> immersive());
+        d.show();
+    }
+
+    private void chooseAudio() {
+        if (player == null) return;
+        final ArrayList<Tracks.Group> gs = new ArrayList<>();
+        final ArrayList<String> names = new ArrayList<>();
+        int sel = -1;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO || !g.isSupported()) continue;
+            if (g.isSelected()) sel = gs.size();
+            Format f = g.getTrackFormat(0);
+            String n = f.label != null ? f.label : f.language != null && !"und".equals(f.language)
+                    ? new Locale(f.language).getDisplayLanguage(Locale.FRENCH) : "Piste " + (gs.size() + 1);
+            gs.add(g);
+            names.add(n);
         }
-        updateVolumeLabel();
+        if (gs.isEmpty()) { osd("Aucune piste audio pour l'instant"); return; }
+        choose("Piste audio", names.toArray(new String[0]), sel, i -> {
+            if (player != null) player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setOverrideForType(new TrackSelectionOverride(gs.get(i).getMediaTrackGroup(), 0)).build());
+        });
     }
 
-    private int volumePercent() {
-        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        return max <= 0 ? 0 : Math.round(100f * audio.getStreamVolume(AudioManager.STREAM_MUSIC) / max);
+    private void applyQuality() {
+        int q = Repo.QUALITY[SettingsScreen.idx("quality", 0, 4)];
+        if (player != null) player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setMaxVideoSize(Integer.MAX_VALUE, q == 0 ? Integer.MAX_VALUE : q).build());
     }
 
-    private void updateVolumeLabel() {
-        if (audio == null || volLabel == null) return;
-        int p = volumePercent();
-        volLabel.setText(p + " %");
-        bMute.setText(p == 0 ? "🔈 Son" : "🔇 Muet");
+    private void chooseQuality() {
+        choose("Qualité de l'image", Repo.QUALITY_LABEL, SettingsScreen.idx("quality", 0, 4), i -> {
+            Repo.prefs.edit().putInt("quality", i).apply();
+            applyQuality();
+            osd(Repo.QUALITY_LABEL[i]);
+        });
     }
 
-    private void showOsd(String s) {
-        osd.setText(s);
-        osd.setVisibility(View.VISIBLE);
-        handler.removeCallbacks(hideOsd);
-        handler.postDelayed(hideOsd, 1200);
+    private void chooseTimer() {
+        final int[] min = {0, 15, 30, 60, 90, 120};
+        String[] l = {"Désactivée", "15 minutes", "30 minutes", "1 heure", "1 h 30", "2 heures"};
+        choose("Éteindre dans…", l, sleepAt == 0 ? 0 : -1, i -> {
+            sleepAt = min[i] == 0 ? 0 : System.currentTimeMillis() + min[i] * 60000L;
+            osd(min[i] == 0 ? "Minuterie désactivée" : "Arrêt dans " + l[i]);
+        });
     }
-
-    // ---------- Format de l'image ----------
 
     private void applyAspect() {
-        if (bAspect != null) bAspect.setText("⛶ " + ASPECT_LABELS[aspectMode]);
-        View root = findViewById(R.id.root);
         int W = root.getWidth(), H = root.getHeight();
-        if (W == 0 || H == 0) {
-            root.post(this::applyAspect);
-            return;
-        }
-        float ratio;
-        VideoSize vs = lastVideoSize;
-        if (aspectMode == 3) ratio = 16f / 9f;
-        else if (aspectMode == 4) ratio = 4f / 3f;
-        else if (vs != null && vs.width > 0 && vs.height > 0) ratio = vs.width * vs.pixelWidthHeightRatio / vs.height;
-        else ratio = 16f / 9f;
-        int w, h;
-        if (aspectMode == 2) { // Étiré : tout l'écran
-            w = W;
-            h = H;
-        } else if (aspectMode == 1) { // Remplir : tout l'écran, l'image déborde
-            if ((float) W / H > ratio) { w = W; h = Math.round(W / ratio); }
-            else { h = H; w = Math.round(H * ratio); }
-        } else { // Ajusté, 16:9, 4:3 : toute l'image visible
-            if ((float) W / H > ratio) { h = H; w = Math.round(H * ratio); }
-            else { w = W; h = Math.round(W / ratio); }
-        }
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
-        lp.gravity = android.view.Gravity.CENTER;
-        surface.setLayoutParams(lp);
-    }
-
-    // ---------- Gestes (téléphone) ----------
-
-    private void setupGestures() {
-        final View root = findViewById(R.id.root);
-        final GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-            private float accum = 0;
-            private boolean vertical = false;
-
-            @Override
-            public boolean onDown(MotionEvent e) {
-                accum = 0;
-                vertical = false;
-                return true;
-            }
-
-            @Override
-            public boolean onSingleTapConfirmed(MotionEvent e) {
-                if (zapVisible()) hideZap();
-                else if (controlsVisible()) hideControls();
-                else showControls(false);
-                return true;
-            }
-
-            @Override
-            public boolean onDoubleTap(MotionEvent e) {
-                // Double appui : à gauche −10 s, à droite +10 s, au centre lecture / pause
-                float x = e.getX() / root.getWidth();
-                if (x < 0.35f) seekBy(-10000);
-                else if (x > 0.65f) seekBy(10000);
-                else togglePlay();
-                return true;
-            }
-
-            @Override
-            public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
-                if (e1 == null) return false;
-                if (!vertical && Math.abs(dy) > Math.abs(dx) * 1.5f) vertical = true;
-                if (!vertical) return false;
-                accum += dy;
-                float step = root.getHeight() / 15f;
-                if (e1.getX() > root.getWidth() / 2f) {
-                    // Moitié droite : volume
-                    while (Math.abs(accum) >= step) {
-                        changeVolume(accum > 0 ? 1 : -1);
-                        accum -= Math.signum(accum) * step;
-                    }
-                } else {
-                    // Moitié gauche : luminosité
-                    WindowManager.LayoutParams lp = getWindow().getAttributes();
-                    float b = lp.screenBrightness < 0 ? 0.5f : lp.screenBrightness;
-                    b = Math.max(0.02f, Math.min(1f, b + dy / root.getHeight()));
-                    lp.screenBrightness = b;
-                    getWindow().setAttributes(lp);
-                    showOsd("☀ " + Math.round(b * 100) + " %");
-                }
-                return true;
-            }
-        });
-        root.setOnTouchListener((v, ev) -> gd.onTouchEvent(ev));
-    }
-
-    /** Touches multimédia de la télécommande, valables partout. */
-    private boolean handleMediaKey(int k) {
-        switch (k) {
-            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
-            case KeyEvent.KEYCODE_SPACE:
-                togglePlay();
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_PLAY:
-                if (player != null && !player.isPlaying()) togglePlay();
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_PAUSE:
-                if (player != null && player.isPlaying()) togglePlay();
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
-                seekBy(30000);
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_REWIND:
-                seekBy(-30000);
-                return true;
-            case KeyEvent.KEYCODE_VOLUME_MUTE:
-                toggleMute();
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    @Override
-    public boolean onKeyUp(int k, KeyEvent e) {
-        if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            // Le système règle le volume ; on met à jour l'affichage
-            updateVolumeLabel();
-            showOsd("🔊 " + volumePercent() + " %");
-        }
-        return super.onKeyUp(k, e);
+        if (W == 0 || H == 0) return;
+        float r = aspect == 3 ? 16f / 9 : aspect == 4 ? 4f / 3
+                : size != null && size.width > 0 && size.height > 0 ? size.width * size.pixelWidthHeightRatio / size.height : 16f / 9;
+        int w = W, hh = H;
+        boolean wider = (float) W / H > r;
+        if (!inPip() && aspect == 1) { if (wider) hh = Math.round(W / r); else w = Math.round(H * r); }
+        else if (inPip() || aspect != 2) { if (wider) w = Math.round(H * r); else hh = Math.round(W / r); }
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) video.getLayoutParams();
+        if (p.width == w && p.height == hh) return;
+        p.width = w;
+        p.height = hh;
+        p.gravity = Gravity.CENTER;
+        video.setLayoutParams(p);
     }
 
     // ---------- Liste de zapping ----------
 
-    private boolean zapVisible() {
-        return zapPanel.getVisibility() == View.VISIBLE;
+    private void showZap() {
+        hideControls();
+        zapA.list = channels;
+        zapA.playingUrl = channel.url;
+        zTitleNow = listTitle;
+        zIdNow = listCat;
+        zCats = new ArrayList<>();
+        for (Cat c : Repo.cats) {
+            if (!c.list.isEmpty()) zCats.add(c);
+            if (c.id.equals(Repo.CAT_AFR) || c.id.equals(Repo.CAT_FILMS)) zCats.addAll(c.subs);
+        }
+        zCat = -1;
+        for (int i = 0; i < zCats.size(); i++) if (zCats.get(i).id.equals(listCat)) zCat = i;
+        zapHead();
+        zapA.notifyDataSetChanged();
+        Ui.fade(zap, true);
+        zList.post(() -> {
+            Ui.select(zList, pos);
+            if (App.TV || !root.isInTouchMode()) zList.requestFocus();
+        });
+        keepZap();
     }
 
-    private void showZap() {
-        handler.removeCallbacks(hideName);
-        chname.setVisibility(View.GONE);
-        zapAdapter.notifyDataSetChanged();
-        zapPanel.setVisibility(View.VISIBLE);
-        zapList.requestFocus();
-        zapList.setSelectionFromTop(position, zapList.getHeight() / 3);
-        zapList.post(() -> {
-            zapList.requestFocus();
-            zapList.setSelectionFromTop(position, zapList.getHeight() / 3);
-        });
-        armZapTimer();
+    private void zapHead() {
+        zTitle.setText(zTitleNow);
+        zCount.setText(zapA.list.size() + " chaînes");
+    }
+
+    private void zapCat(int d) {
+        if (zCats.isEmpty()) return;
+        zCat = zCat < 0 ? (d > 0 ? 0 : zCats.size() - 1) : ((zCat + d) % zCats.size() + zCats.size()) % zCats.size();
+        Cat c = zCats.get(zCat);
+        zTitleNow = c.title;
+        zIdNow = c.id;
+        zapA.list = c.id.equals(Repo.CAT_FAV) || c.id.equals(Repo.CAT_REC) ? new ArrayList<>(c.list) : Repo.sorted(c.list);
+        boolean f = zList.hasFocus();
+        zapHead();
+        zapA.notifyDataSetChanged();
+        Ui.select(zList, Math.max(0, zapA.list.indexOf(channel)));
+        if (f) zList.post(() -> zList.requestFocus());
+        keepZap();
+    }
+
+    private void zapPick(int i) {
+        if (i >= zapA.list.size()) return;
+        Channel c = zapA.list.get(i);
+        channels = zapA.list;
+        listTitle = zTitleNow;
+        listCat = zIdNow;
+        hideZap();
+        if (c == channel && !failed) { pos = i; banner(); }
+        else play(i);
     }
 
     private void hideZap() {
-        handler.removeCallbacks(hideZapRunnable);
-        zapPanel.setVisibility(View.GONE);
+        h.removeCallbacks(hideZap);
+        if (zap.getVisibility() != View.VISIBLE) return;
+        Ui.fade(zap, false);
+        if (failed) findViewById(R.id.fNext).requestFocus();
+        else root.requestFocus();
     }
 
-    private void armZapTimer() {
-        handler.removeCallbacks(hideZapRunnable);
-        handler.postDelayed(hideZapRunnable, ZAP_AUTO_HIDE_MS);
+    private void keepZap() {
+        h.removeCallbacks(hideZap);
+        h.postDelayed(hideZap, 15000);
     }
+
+    // ---------- Télécommande ----------
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        int kc = e.getKeyCode();
-        if (e.getAction() == KeyEvent.ACTION_DOWN && handleMediaKey(kc)) return true;
-        if (!zapVisible() && controlsVisible()) {
-            armCtlTimer();
-            if (kc == KeyEvent.KEYCODE_BACK) {
-                if (e.getAction() == KeyEvent.ACTION_DOWN) hideControls();
+        int k = e.getKeyCode();
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (channel == null) return super.dispatchKeyEvent(e);
+        if (zap.getVisibility() == View.VISIBLE) {
+            keepZap();
+            boolean head = findViewById(R.id.zPrev).hasFocus() || findViewById(R.id.zNext).hasFocus();
+            if (k == KeyEvent.KEYCODE_BACK) { if (!down) hideZap(); return true; }
+            if (!head && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                if (down) zapCat(k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
                 return true;
             }
             return super.dispatchKeyEvent(e);
         }
-        if (zapVisible()) {
-            armZapTimer();
-            int k = e.getKeyCode();
-            if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    hideZap();
-                    return true;
-                }
-                if (k == KeyEvent.KEYCODE_CHANNEL_UP || k == KeyEvent.KEYCODE_CHANNEL_DOWN
-                        || k == KeyEvent.KEYCODE_PAGE_UP || k == KeyEvent.KEYCODE_PAGE_DOWN) {
-                    int step = Math.max(1, zapList.getLastVisiblePosition() - zapList.getFirstVisiblePosition());
-                    int sel = Math.max(0, zapList.getSelectedItemPosition());
-                    boolean up = k == KeyEvent.KEYCODE_CHANNEL_UP || k == KeyEvent.KEYCODE_PAGE_UP;
-                    int to = Math.max(0, Math.min(channels.size() - 1, sel + (up ? -step : step)));
-                    zapList.setSelection(to);
-                    return true;
-                }
-            } else if (e.getAction() == KeyEvent.ACTION_UP && (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-                return true;
-            }
+        if (down && media(k)) return true;
+        if (controlsOn()) {
+            keepControls();
+            if (k == KeyEvent.KEYCODE_BACK) { if (!down) hideControls(); return true; }
+            return super.dispatchKeyEvent(e);
         }
+        if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            boolean r = super.dispatchKeyEvent(e);
+            if (down && !App.TV) h.postDelayed(this::showVolume, 60);
+            return r;
+        }
+        if (failed && failBtns.getVisibility() == View.VISIBLE && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
+                || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) return super.dispatchKeyEvent(e);
+        if (down && direct(k)) return true;
         return super.dispatchKeyEvent(e);
     }
 
-    @Override
-    public boolean onKeyDown(int k, KeyEvent e) {
-        if (zapVisible() || controlsVisible()) return super.onKeyDown(k, e);
+    /** Touches valables partout dans le lecteur. */
+    private boolean media(int k) {
+        if (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9) return digit(k - KeyEvent.KEYCODE_0);
+        if (k >= KeyEvent.KEYCODE_NUMPAD_0 && k <= KeyEvent.KEYCODE_NUMPAD_9) return digit(k - KeyEvent.KEYCODE_NUMPAD_0);
         switch (k) {
-            case KeyEvent.KEYCODE_DPAD_UP:
-            case KeyEvent.KEYCODE_CHANNEL_UP:
-                playAt(position - 1);
-                return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN:
-            case KeyEvent.KEYCODE_CHANNEL_DOWN:
-                playAt(position + 1);
-                return true;
-            case KeyEvent.KEYCODE_DPAD_CENTER:
-            case KeyEvent.KEYCODE_ENTER:
-            case KeyEvent.KEYCODE_NUMPAD_ENTER:
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-            case KeyEvent.KEYCODE_GUIDE:
-                showZap();
-                return true;
-            case KeyEvent.KEYCODE_INFO:
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-                showName();
-                showControls(true);
-                return true;
-            case KeyEvent.KEYCODE_MENU:
-            case KeyEvent.KEYCODE_BOOKMARK:
-                toggleFavCurrent();
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK:
-                cycleAudio();
-                return true;
-            default:
-                return super.onKeyDown(k, e);
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_SPACE: togglePlay(); return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY: if (player != null && !player.getPlayWhenReady()) togglePlay(); return true;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE: if (player != null && player.getPlayWhenReady()) togglePlay(); return true;
+            case KeyEvent.KEYCODE_MEDIA_STOP: finish(); return true;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: jump(30000); return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: jump(-30000); return true;
+            case KeyEvent.KEYCODE_CHANNEL_UP: case KeyEvent.KEYCODE_MEDIA_NEXT: case KeyEvent.KEYCODE_PAGE_UP: step(1); return true;
+            case KeyEvent.KEYCODE_CHANNEL_DOWN: case KeyEvent.KEYCODE_MEDIA_PREVIOUS: case KeyEvent.KEYCODE_PAGE_DOWN: step(-1); return true;
+            case KeyEvent.KEYCODE_LAST_CHANNEL: lastChannel(); return true;
+            case KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK: chooseAudio(); return true;
+            case KeyEvent.KEYCODE_GUIDE: showZap(); return true;
+            case KeyEvent.KEYCODE_MENU: case KeyEvent.KEYCODE_BOOKMARK: toggleFav(); return true;
+            default: return false;
         }
+    }
+
+    /** Croix directionnelle quand rien n'est affiché. */
+    private boolean direct(int k) {
+        switch (k) {
+            case KeyEvent.KEYCODE_DPAD_UP: step(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: step(1); return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_DPAD_LEFT: showZap(); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_INFO: showControls(); return true;
+            default: return false;
+        }
+    }
+
+    private boolean digit(int d) {
+        if (digits.length() >= 4) digits = "";
+        digits += d;
+        int n = Integer.parseInt(digits);
+        osd(digits + (n >= 1 && n <= channels.size() ? "  " + channels.get(n - 1).name : ""));
+        h.removeCallbacks(digitGo);
+        h.postDelayed(digitGo, 1600);
+        return true;
+    }
+
+    private void applyDigits() {
+        int n = digits.isEmpty() ? 0 : Integer.parseInt(digits);
+        digits = "";
+        if (n >= 1 && n <= channels.size()) play(n - 1);
+        else osd("Pas de chaîne n° " + n);
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (zapVisible()) {
-            hideZap();
-            return;
-        }
-        if (controlsVisible()) {
-            hideControls();
-            return;
-        }
-        super.onBackPressed();
+        if (zap.getVisibility() == View.VISIBLE) hideZap();
+        else if (controlsOn()) hideControls();
+        else super.onBackPressed();
     }
 
-    private class ZapAdapter extends BaseAdapter {
-        private final LayoutInflater inf = LayoutInflater.from(PlayerActivity.this);
+    // ---------- Gestes ----------
 
-        @Override
-        public int getCount() {
-            return channels.size();
-        }
+    private void gestures() {
+        root.setFocusable(true);
+        final GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            private float acc;
+            private int axis; // 0 inconnu, 1 vertical, 2 horizontal
 
-        @Override
-        public Object getItem(int i) {
-            return channels.get(i);
-        }
+            @Override public boolean onDown(MotionEvent e) { acc = 0; axis = 0; return true; }
 
-        @Override
-        public long getItemId(int i) {
-            return i;
-        }
-
-        @Override
-        public View getView(int i, View v, ViewGroup parent) {
-            if (v == null) v = inf.inflate(R.layout.row_zap, parent, false);
-            Channel c = channels.get(i);
-            TextView name = v.findViewById(R.id.zapName);
-            TextView epg = v.findViewById(R.id.zapEpg);
-            boolean playing = i == position;
-            name.setText((playing ? "▶ " : "") + (i + 1) + ".  " + c.name);
-            name.setTextColor(playing ? 0xFF4FC3F7 : 0xFFECEFF1);
-            Epg.Slot s = Epg.get(c.normId);
-            if (s != null && s.nowTitle != null) {
-                epg.setText("● " + s.nowTitle);
-                epg.setVisibility(View.VISIBLE);
-            } else {
-                epg.setVisibility(View.GONE);
+            @Override
+            public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (zap.getVisibility() == View.VISIBLE) hideZap();
+                else if (controlsOn()) hideControls();
+                else showControls();
+                return true;
             }
-            return v;
+
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                float x = e.getX() / root.getWidth();
+                if (x < 0.33f) jump(-10000);
+                else if (x > 0.67f) jump(10000);
+                else togglePlay();
+                return true;
+            }
+
+            @Override public void onLongPress(MotionEvent e) { showZap(); }
+
+            @Override
+            public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
+                if (a == null || a.getY() < root.getHeight() * 0.08f) return false;
+                if (axis == 0) axis = Math.abs(dy) > Math.abs(dx) ? 1 : 2;
+                if (axis == 2) return true;
+                acc += dy;
+                float stepPx = root.getHeight() / 18f;
+                if (a.getX() > root.getWidth() / 2f) {
+                    while (Math.abs(acc) >= stepPx) {
+                        volume(acc > 0 ? 1 : -1);
+                        acc -= Math.signum(acc) * stepPx;
+                    }
+                } else {
+                    WindowManager.LayoutParams p = getWindow().getAttributes();
+                    float v = p.screenBrightness < 0 ? 0.5f : p.screenBrightness;
+                    p.screenBrightness = Math.max(0.02f, Math.min(1f, v + dy / root.getHeight()));
+                    getWindow().setAttributes(p);
+                    osd("Luminosité " + Math.round(p.screenBrightness * 100) + " %");
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                // Balayer de côté : chaîne suivante ou précédente
+                if (a == null || axis != 2 || Math.abs(b.getX() - a.getX()) < root.getWidth() * 0.15f) return false;
+                step(vx < 0 ? 1 : -1);
+                return true;
+            }
+        });
+        root.setOnTouchListener((v, e) -> g.onTouchEvent(e));
+    }
+
+    // ---------- Image dans l'image ----------
+
+    private boolean canPip() {
+        return Build.VERSION.SDK_INT >= 26 && !App.TV && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    private boolean inPip() { return Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode(); }
+
+    private void pip() {
+        if (!canPip() || failed) return;
+        try {
+            enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).build());
+        } catch (Throwable t) {
+            osd("Indisponible sur cet appareil");
         }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (player != null && player.isPlaying()) pip();
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean in, Configuration c) {
+        super.onPictureInPictureModeChanged(in, c);
+        wasPip = in;
+        if (in) {
+            for (View v : new View[]{top, controls, zap, osd}) { v.animate().cancel(); v.setVisibility(View.GONE); }
+            failBtns.setVisibility(View.GONE);
+        } else if (failed) failBtns.setVisibility(View.VISIBLE);
+        root.post(this::applyAspect);
     }
 
     // ---------- Cycle de vie ----------
@@ -938,19 +939,47 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (player == null && channels != null && !channels.isEmpty()) {
-            setupPlayer();
-            playAt(position);
+        if (channel == null) return;
+        if (player == null) {
+            createPlayer();
+            play(pos);
+        }
+        h.removeCallbacks(tick);
+        h.post(tick);
+        if (net != null && netCb == null) {
+            netCb = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network n) {
+                    h.post(() -> { if (failed && player != null && !Repo.isDown(channel)) play(pos); }); // Internet revenu
+                }
+            };
+            try {
+                net.registerNetworkCallback(new android.net.NetworkRequest.Builder()
+                        .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), netCb);
+            } catch (Throwable t) {
+                netCb = null;
+            }
         }
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        handler.removeCallbacksAndMessages(null);
+        h.removeCallbacksAndMessages(null);
+        if (net != null && netCb != null) {
+            try { net.unregisterNetworkCallback(netCb); } catch (Throwable ignored) { }
+            netCb = null;
+        }
         if (player != null) {
             player.release();
             player = null;
         }
+        if (wasPip) finish(); // petite fenêtre fermée par l'utilisateur
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (current.get() == this) current.clear();
+        super.onDestroy();
     }
 }

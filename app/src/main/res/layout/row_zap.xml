@@ -1,27 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical"
-    android:paddingLeft="12dp"
-    android:paddingTop="9dp"
-    android:paddingRight="12dp"
-    android:paddingBottom="9dp"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content">
-    <TextView
-        android:id="@+id/zapName"
-        android:textSize="17sp"
-        android:textColor="#ffeceff1"
-        android:singleLine="true"
-        android:ellipsize="end"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-    <TextView
-        android:id="@+id/zapEpg"
-        android:textSize="12sp"
-        android:textColor="#ff4fc3f7"
-        android:singleLine="true"
-        android:ellipsize="end"
-        android:visibility="gone"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:gravity="center_vertical" android:focusable="true" android:clickable="true" android:longClickable="true" android:background="@drawable/row_bg" android:paddingLeft="8dp" android:paddingRight="10dp" android:layout_width="match_parent" android:layout_height="56dp">
+<com.bsinaly.bsiptv.BsText android:id="@+id/num" android:duplicateParentState="true" android:gravity="center" android:textSize="12sp" android:textColor="@color/row_text2" android:layout_width="34dp" android:layout_height="wrap_content"/>
+<com.bsinaly.bsiptv.RatioFrame android:id="@+id/tile" android:layout_width="62dp" android:layout_height="wrap_content"><com.bsinaly.bsiptv.BsText android:id="@+id/mono" android:textSize="13sp" android:textStyle="bold" android:textColor="#E6FFFFFF" android:gravity="center" android:layout_width="match_parent" android:layout_height="match_parent"/><ImageView android:id="@+id/logo" android:padding="5dp" android:scaleType="fitCenter" android:layout_width="match_parent" android:layout_height="match_parent"/></com.bsinaly.bsiptv.RatioFrame>
+<LinearLayout android:duplicateParentState="true" android:orientation="vertical" android:layout_marginLeft="12dp" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
+<com.bsinaly.bsiptv.BsText android:id="@+id/name" android:duplicateParentState="true" android:textStyle="bold" android:textSize="15sp" android:textColor="@color/row_text" android:singleLine="true" android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+<com.bsinaly.bsiptv.BsText android:id="@+id/sub" android:duplicateParentState="true" android:textSize="12sp" android:textColor="@color/row_text2" android:singleLine="true" android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/></LinearLayout>
 </LinearLayout>

@@ -20,7 +20,7 @@ import java.util.zip.GZIPInputStream;
 
 /** Guide des programmes (XMLTV) : « En ce moment » et « À suivre » par chaîne. */
 public class Epg {
-    public static final long MAX_AGE_MS = 3 * 60 * 60 * 1000L;
+    public static final long MAX_AGE_MS = 8 * 60 * 60 * 1000L;
     public static final String[] SOURCES = {
             "https://raw.githubusercontent.com/mosesmrima/tv-epg/data/guide.xml.gz",
             "https://epgshare01.online/epgshare01/epg_ripper_FR1.xml.gz"
@@ -45,6 +45,7 @@ public class Epg {
         public volatile long nowStop;
         public volatile String nextTitle;
         public volatile long nextStart;
+        public volatile long nextStop;
     }
 
     public static String norm(String s) {
@@ -196,6 +197,7 @@ public class Epg {
                         } else if (s.nextTitle == null || start < s.nextStart) {
                             s.nextTitle = title;
                             s.nextStart = start;
+                            s.nextStop = stop;
                         }
                     }
                 }
@@ -215,6 +217,24 @@ public class Epg {
 
     public static Slot get(String id) {
         if (id == null || id.length() == 0) return null;
-        return MAP.get(id);
+        Slot s = MAP.get(id);
+        if (s == null) return null;
+        long now = System.currentTimeMillis();
+        if (s.nowTitle != null && s.nowStop > 0 && s.nowStop <= now) {
+            // Le programme est fini : le suivant prend sa place
+            if (s.nextTitle != null && s.nextStart <= now) {
+                s.nowTitle = s.nextTitle;
+                s.nowStart = s.nextStart;
+                s.nowStop = s.nextStop;
+                s.nextTitle = null;
+            } else s.nowTitle = null;
+        }
+        return s.nowTitle == null && s.nextTitle == null ? null : s;
+    }
+
+    /** Avancement du programme en cours, sur 1000, ou -1. */
+    public static int progress(Slot s) {
+        if (s == null || s.nowTitle == null || s.nowStop <= s.nowStart) return -1;
+        return (int) Math.max(0, Math.min(1000, (System.currentTimeMillis() - s.nowStart) * 1000 / (s.nowStop - s.nowStart)));
     }
 }

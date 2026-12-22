@@ -12,12 +12,12 @@ android {
         applicationId = "com.bsinaly.bsiptv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 24
-        versionName = "14.3"
+        versionCode = 30
+        versionName = "15.0"
     }
     signingConfigs {
         create("bs") {
-            // Même clé que les v13.2 / v13.3 : la mise à jour s'installe par-dessus
+            // Même clé depuis la v13.2 : la mise à jour s'installe par-dessus
             // sans désinstaller (favoris et récents conservés).
             storeFile = file("bsiptv.keystore")
             storePassword = "android"
@@ -32,6 +32,7 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = false
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -42,6 +43,9 @@ android {
 }
 
 dependencies {
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    // Listes pilotées à la télécommande (Android TV)
+    implementation("androidx.leanback:leanback:1.0.0")
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")

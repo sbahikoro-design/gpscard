@@ -2,22 +2,42 @@ package com.bsinaly.babigta
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.speech.tts.TextToSpeech
+import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.hypot
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListener {
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
+    @Volatile private var tiltDeg = 0f
+    private var sensors: SensorManager? = null
+    private var chooser: ValueCallback<Array<Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,22 +48,89 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         tts = TextToSpeech(this, this)
+        sensors = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#0B1530"))
         with(web.settings) {
             javaScriptEnabled = true
-            domStorageEnabled = true            // sauvegarde de la partie
-            allowFileAccess = true
+            domStorageEnabled = true            // sauvegarde de la partie et des personnages
+            allowFileAccess = false
             mediaPlaybackRequiresUserGesture = false
             textZoom = 100
         }
         // Voix des personnages : le WebView n'a pas de synthèse vocale, on passe par celle d'Android
         web.addJavascriptInterface(Voice(), "BabiVoice")
-        web.webViewClient = WebViewClient()
-        web.webChromeClient = WebChromeClient()
+        // Vibration et inclinaison du téléphone pour la conduite
+        web.addJavascriptInterface(Pad(), "BabiPad")
+        web.webViewClient = Local()
+        web.webChromeClient = Chrome()
         setContentView(web)
         hideBars()
-        web.loadUrl("file:///android_asset/index.html")
+        web.loadUrl("https://$HOST/assets/index.html")
+    }
+
+    /** Les fichiers du jeu sont dans l'application : aucune connexion n'est nécessaire. */
+    private inner class Local : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            val u = request.url
+            if (u.host != HOST) return null
+            val path = (u.path ?: "").removePrefix("/assets/")
+            val mime = when (path.substringAfterLast('.', "")) {
+                "html" -> "text/html"
+                "js" -> "application/javascript"
+                "mp3" -> "audio/mpeg"
+                "woff2" -> "font/woff2"
+                else -> "application/octet-stream"
+            }
+            val text = mime.startsWith("text") || mime.endsWith("javascript")
+            return try {
+                WebResourceResponse(mime, if (text) "utf-8" else null, assets.open(path))
+            } catch (e: Exception) {
+                WebResourceResponse("text/plain", "utf-8", 404, "Absent", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            }
+        }
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.host != HOST
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            // Mémoire saturée : on relance l'écran au lieu de fermer l'application
+            recreate()
+            return true
+        }
+    }
+
+    /** « Ma musique » : choix des morceaux dans le téléphone. */
+    private inner class Chrome : WebChromeClient() {
+        override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+            chooser?.onReceiveValue(null)
+            chooser = cb
+            val i = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "audio/*"
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            return try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent.createChooser(i, "Choisir des morceaux"), PICK)
+                true
+            } catch (e: Exception) {
+                chooser = null
+                false
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != PICK) return
+        val out = ArrayList<Uri>()
+        if (resultCode == RESULT_OK && data != null) {
+            val c = data.clipData
+            if (c != null) for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { out.add(it) }
+            else data.data?.let { out.add(it) }
+        }
+        chooser?.onReceiveValue(if (out.isEmpty()) null else out.toTypedArray())
+        chooser = null
     }
 
     override fun onInit(status: Int) {
@@ -72,6 +159,39 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    inner class Pad {
+        /** Inclinaison gauche/droite en degrés, positive vers la droite. */
+        @JavascriptInterface
+        fun tilt(): Float = tiltDeg
+
+        @Suppress("DEPRECATION")
+        @JavascriptInterface
+        fun vibrate(ms: Int) {
+            val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            val d = ms.coerceIn(1, 400).toLong()
+            try {
+                if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE))
+                else v.vibrate(d)
+            } catch (e: Exception) { /* téléphone sans vibreur */ }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onSensorChanged(e: SensorEvent) {
+        val ax = e.values[0]; val ay = e.values[1]; val az = e.values[2]
+        // axes du capteur ramenés à l'écran selon le sens de rotation
+        val (sx, sy) = when (windowManager.defaultDisplay.rotation) {
+            Surface.ROTATION_90 -> Pair(-ay, ax)
+            Surface.ROTATION_270 -> Pair(ay, -ax)
+            Surface.ROTATION_180 -> Pair(-ax, -ay)
+            else -> Pair(ax, ay)
+        }
+        val d = Math.toDegrees(atan2(-sx.toDouble(), hypot(sy.toDouble(), az.toDouble()))).toFloat()
+        tiltDeg += (d - tiltDeg) * 0.25f
+    }
+
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+
     @Suppress("DEPRECATION")
     private fun hideBars() {
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -91,6 +211,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // Pause + sauvegarde quand on quitte l'appli (appel, notification…)
         web.evaluateJavascript("window.__pauseIfRacing&&__pauseIfRacing()", null)
         tts?.stop()
+        sensors?.unregisterListener(this)
         web.onPause()
         super.onPause()
     }
@@ -98,6 +219,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        sensors?.let { s ->
+            s.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { s.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
         hideBars()
     }
 
@@ -111,5 +235,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onBackPressed() {
         // Retour : ferme la discussion / la carte / le menu, ouvre le menu en jeu, sinon quitte
         web.evaluateJavascript("window.__back?__back():0") { r -> if (r != "1") finish() }
+    }
+
+    private companion object {
+        const val HOST = "appassets.androidplatform.net"
+        const val PICK = 71
     }
 }

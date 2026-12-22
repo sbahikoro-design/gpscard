@@ -36,8 +36,8 @@ jobs:
       - name: Publication (version numérotée)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: bsinaly-babi-gta-v2.0.${{ github.run_number }}
-          name: BSINALY BABI CITY v2.0 (build ${{ github.run_number }})
+          tag_name: bsinaly-babi-gta-v3.0.${{ github.run_number }}
+          name: BSINALY BABI CITY v3.0 (build ${{ github.run_number }})
           target_commitish: bsinaly-babi-gta
           files: BSINALY_BABI_GTA.apk
           make_latest: false

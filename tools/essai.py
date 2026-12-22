@@ -130,6 +130,11 @@ for seed in (11, 22, 33):
     if "CRASH" in r or "NOT RESPONDING" in r:
         print(r[-5000:])
     if crashed(): shot("plantage"); sys.exit(1)
+    mem(f"série {seed}")
+    x = sh(f"dumpsys meminfo {PKG}")
+    print("   objets :", " ".join(re.findall(r"(?:Views|ViewRootImpl|Activities|AppContexts|WebViews): +\d+", x)),
+          "| fils :", sh(f"ps -T -p $(pidof {PKG}) | wc -l").strip(), "|", " ".join(sh("dumpsys activity activities | grep -m1 -i resumed").split())[:110])
+    shot(f"serie{seed}", 0)
 sh(START); shot("apres_hasard", 3)
 mem("après hasard")
 print("AUCUN PLANTAGE")

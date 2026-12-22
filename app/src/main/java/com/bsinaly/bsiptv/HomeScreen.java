@@ -37,7 +37,8 @@ final class HomeScreen extends Screen {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         list = Ui.vlist(a, 1);
-        list.setItemViewCacheSize(ROWS.length);
+        list.setItemViewCacheSize(4);
+        pool.setMaxRecycledViews(0, 24);
         hero = new Hero(a, box);
         if (App.TV) {
             int h = Ui.dp(a, 214);

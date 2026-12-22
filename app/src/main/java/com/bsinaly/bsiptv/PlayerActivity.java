@@ -86,7 +86,8 @@ public class PlayerActivity extends Activity {
     private ConnectivityManager.NetworkCallback netCb;
     private VideoSize size;
     private int aspect;
-    private boolean dragging;
+    private boolean dragging, sideways;
+    private float downX;
 
     private final Runnable tune = this::openStream;
     private final Runnable startWatch = () -> { if (!started) broken(true); };
@@ -279,11 +280,18 @@ public class PlayerActivity extends Activity {
 
     // ---------- Lecture ----------
 
+    private int bufferBytes() {
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        int mb = am == null ? 128 : am.getMemoryClass();
+        return Math.max(16, Math.min(64, mb / 4)) << 20;
+    }
+
     private void createPlayer() {
         int[] b = BUFFER[SettingsScreen.idx("buffer", 1, 3)];
         player = new ExoPlayer.Builder(this, Streams.renderers(this))
                 .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(b[0], b[1], b[2], b[3])
-                        .setPrioritizeTimeOverSizeThresholds(!App.TV && b[1] < 100000).build())
+                        // Plafond selon la mémoire de l'appareil : une petite box ne doit jamais saturer
+                        .setTargetBufferBytes(bufferBytes()).setPrioritizeTimeOverSizeThresholds(false).build())
                 // Coupe ou baisse le son lors d'un appel, met en pause quand le casque se débranche
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -537,7 +545,7 @@ public class PlayerActivity extends Activity {
         if (!dragging) {
             seek.setProgress(can ? (int) (p * 1000 / d) : 1000);
             seek.setSecondaryProgress(can ? (int) (player.getBufferedPosition() * 1000 / d) : 0);
-            timePos.setText(live ? (can && d - p > 30000 ? "−" + fmt(d - p) : "") : fmt(p));
+            timePos.setText(live ? (can && d - p > 60000 ? "−" + fmt(d - p) : "") : fmt(p));
         }
         timeDur.setText(live ? "● DIRECT" : fmt(d));
         clock.setText(new java.text.SimpleDateFormat("HH:mm", Locale.FRANCE).format(new Date()));
@@ -876,7 +884,7 @@ public class PlayerActivity extends Activity {
             public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
                 if (a == null || a.getY() < root.getHeight() * 0.08f) return false;
                 if (axis == 0) axis = Math.abs(dy) > Math.abs(dx) ? 1 : 2;
-                if (axis == 2) return true;
+                if (axis == 2) { sideways = true; return true; }
                 acc += dy;
                 float stepPx = root.getHeight() / 18f;
                 if (a.getX() > root.getWidth() / 2f) {
@@ -893,16 +901,17 @@ public class PlayerActivity extends Activity {
                 }
                 return true;
             }
-
-            @Override
-            public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
-                // Balayer de côté : chaîne suivante ou précédente
-                if (a == null || axis != 2 || Math.abs(b.getX() - a.getX()) < root.getWidth() * 0.15f) return false;
-                step(vx < 0 ? 1 : -1);
-                return true;
-            }
         });
-        root.setOnTouchListener((v, e) -> g.onTouchEvent(e));
+        root.setOnTouchListener((v, e) -> {
+            boolean r = g.onTouchEvent(e);
+            // Balayer de côté, même lentement : chaîne suivante ou précédente
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getX(); sideways = false; }
+            else if (e.getActionMasked() == MotionEvent.ACTION_UP && sideways && Math.abs(e.getX() - downX) > root.getWidth() * 0.15f) {
+                sideways = false;
+                step(e.getX() < downX ? 1 : -1);
+            }
+            return r;
+        });
     }
 
     // ---------- Image dans l'image ----------

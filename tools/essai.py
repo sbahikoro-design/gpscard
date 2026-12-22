@@ -79,16 +79,19 @@ if TV:
     key("DPAD_RIGHT", "DPAD_DOWN", "DPAD_DOWN"); shot("liste_categorie", 1)
     key("DPAD_CENTER"); shot("choix", 10)
     for _ in range(3): key("DPAD_DOWN"); time.sleep(10)
-    shot("fin_zapping"); key("3", gap=0); shot("numero", 0); time.sleep(12); mem("après zapping")
-    key("BACK"); time.sleep(3); front(); shot("retour", 1); mem("retour accueil")
+    shot("fin_zapping"); key("KEYCODE_3", gap=0); shot("numero", 0); time.sleep(12); mem("après zapping")
+    key("BACK"); time.sleep(4); key("BACK") if "PlayerActivity" in sh("dumpsys activity activities | grep -m1 -i resumed") else None
+    shot("retour", 3); mem("retour accueil")
+    for _ in range(14): key("DPAD_DOWN", gap=0.25); key("DPAD_RIGHT", "DPAD_RIGHT", gap=0.2)
+    shot("bas", 2); mem("toutes les rangées")
+    sh(f"am force-stop {PKG}"); front(); time.sleep(9)
     for _ in range(4): key("DPAD_LEFT")
     shot("menu_focus", 0.5)
     key("DPAD_DOWN", "DPAD_CENTER"); shot("chaines", 3)
     key("DPAD_DOWN", "DPAD_RIGHT", gap=1); shot("pays", 2)
     key("DPAD_DOWN", "DPAD_RIGHT", "DPAD_DOWN", "DPAD_RIGHT", gap=0.8); shot("grille", 1)
     for lab, k in (("films", 1), ("recherche", 2), ("reglages", 3)):
-        for _ in range(3): key("BACK", gap=1.2) if lab != "films" and _ == 0 else None
-        front()
+        sh(f"am force-stop {PKG}"); front(); time.sleep(8)
         for _ in range(8): key("DPAD_LEFT", gap=0.25)
         for _ in range(6): key("DPAD_UP", gap=0.25)
         for _ in range(k + 1): key("DPAD_DOWN", gap=0.3)

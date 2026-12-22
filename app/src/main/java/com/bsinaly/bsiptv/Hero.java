@@ -81,7 +81,8 @@ final class Hero {
                 + (q.isEmpty() ? "" : "  ·  " + q));
         Epg.Slot s = Epg.get(c.normId);
         int p = Epg.progress(s);
-        now.setText(p >= 0 ? s.nowTitle : Repo.isDown(c) ? "Ne répondait pas la dernière fois" : "Regarde ce qui passe en ce moment");
+        now.setText(p >= 0 ? s.nowTitle : Repo.isDown(c) ? "Ne répondait pas la dernière fois" : "");
+        now.setVisibility(now.length() == 0 ? View.GONE : View.VISIBLE);
         prog.setVisibility(p >= 0 ? View.VISIBLE : View.GONE);
         prog.setProgress(Math.max(0, p));
         boolean n = s != null && s.nextTitle != null;

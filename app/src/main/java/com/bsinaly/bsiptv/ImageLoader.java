@@ -44,7 +44,7 @@ final class ImageLoader {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Set<String> FAILED = ConcurrentHashMap.newKeySet();
     private static final LruCache<String, Logo> CACHE =
-            new LruCache<String, Logo>((int) Math.min(32 << 20, Runtime.getRuntime().maxMemory() / 8)) {
+            new LruCache<String, Logo>((int) Math.min(20 << 20, Runtime.getRuntime().maxMemory() / 10)) {
                 @Override
                 protected int sizeOf(String k, Logo l) { return l.bmp.getByteCount(); }
             };
@@ -190,7 +190,13 @@ final class ImageLoader {
         while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= MAX_PX) s *= 2;
         o.inJustDecodeBounds = false;
         o.inSampleSize = s;
-        return BitmapFactory.decodeByteArray(d, 0, d.length, o);
+        Bitmap b = BitmapFactory.decodeByteArray(d, 0, d.length, o);
+        if (b == null) return null;
+        float k = Math.min(1f, Math.min(MAX_PX / (float) b.getWidth(), MAX_PX * 0.6f / b.getHeight()));
+        if (k >= 1f) return b;
+        Bitmap r = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true);
+        if (r != b) b.recycle();
+        return r;
     }
 
     private static boolean isDark(Bitmap b) {

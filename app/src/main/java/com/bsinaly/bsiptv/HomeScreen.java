@@ -50,7 +50,7 @@ final class HomeScreen extends Screen {
                 Channel c = hero.channel();
                 if (c == null) return;
                 List<Channel> l = listOf(c);
-                a.open(l, Math.max(0, l.indexOf(c)), "À la une", c.country != null ? "cc:" + c.country : Repo.CAT_ALL);
+                a.open(l, Math.max(0, l.indexOf(c)), c.country != null ? Africa.label(c.country) : "Toutes les chaînes", c.country != null ? "cc:" + c.country : Repo.CAT_ALL);
             });
             hero.view.findViewById(R.id.hLuck).setOnClickListener(v -> a.lucky());
             if (!Ui.wide(a)) hero.portrait();

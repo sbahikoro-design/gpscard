@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vieilles box et anciens Android : leurs autorités de certification sont périmées, on fournit les actuelles (liste Mozilla) -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/autorites" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

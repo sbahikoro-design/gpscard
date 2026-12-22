@@ -7,6 +7,9 @@ import java.util.regex.Pattern;
 public class Channel {
     private static final Pattern QUALITY = Pattern.compile("\\((\\d{3,4})[pi]\\)");
 
+    private static final Pattern NOISE = Pattern.compile("[⚠Ⓨ]|\\(\\d{3,4}[pi]\\)|\\[(?:not 24/7|geo-blocked)\\]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+
     /** Nom affiché, débarrassé des mentions techniques. */
     public final String name;
     public final String url;
@@ -41,10 +44,7 @@ public class Channel {
     }
 
     static String clean(String raw) {
-        String n = raw.replace("⚠", "").replace("Ⓨ", "")
-                .replaceAll("\\((\\d{3,4})[pi]\\)", "")
-                .replaceAll("(?i)\\[(not 24/7|geo-blocked)\\]", "")
-                .replaceAll("\\s+", " ").trim();
+        String n = SPACES.matcher(NOISE.matcher(raw).replaceAll("")).replaceAll(" ").trim();
         return n.isEmpty() ? "Chaîne" : n;
     }
 

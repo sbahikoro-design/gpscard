@@ -51,8 +51,10 @@ public final class Genres {
         return OTHER;
     }
 
+    private static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+");
+
     static String simplify(String s) {
         String n = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
-        return n.replaceAll("\\p{M}+", "");
+        return MARKS.matcher(n).replaceAll("");
     }
 }

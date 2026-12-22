@@ -31,6 +31,11 @@ final class Ui {
         if (App.TV) {
             HorizontalGridView g = prep(new HorizontalGridView(c));
             g.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
+            // La vignette choisie reste calée à gauche, la suite est toujours visible à droite
+            g.setWindowAlignment(HorizontalGridView.WINDOW_ALIGN_HIGH_EDGE);
+            g.setWindowAlignmentOffsetPercent(0);
+            g.setWindowAlignmentOffset(dp(c, 20));
+            g.setItemAlignmentOffsetPercent(0);
             return g;
         }
         RecyclerView r = prep(new RecyclerView(c));

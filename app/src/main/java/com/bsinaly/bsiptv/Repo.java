@@ -90,6 +90,7 @@ final class Repo {
 
     static void load() {
         IO.execute(() -> {
+            long t0 = System.currentTimeMillis();
             final ArrayList<Channel> list = new ArrayList<>(6000);
             final HashMap<String, Channel> urls = new HashMap<>(8000);
             final HashMap<String, Channel> same = new HashMap<>(8000);
@@ -100,6 +101,7 @@ final class Repo {
                 try { parse(new FileInputStream(f), true, list, urls, same); } catch (Exception ignored) { }
             }
             final ArrayList<Cat> built = build(list);
+            android.util.Log.i("BSIPTV", "CHARGEMENT " + list.size() + " chaînes en " + (System.currentTimeMillis() - t0) + " ms");
             MAIN.post(() -> {
                 all = list;
                 byUrl = urls;

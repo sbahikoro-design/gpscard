@@ -1,5 +1,6 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:background="#FF000000" android:layout_width="match_parent" android:layout_height="match_parent">
 <SurfaceView android:id="@+id/video" android:layout_gravity="center" android:layout_width="match_parent" android:layout_height="match_parent"/>
+<View android:id="@+id/cover" android:background="#FF000000" android:layout_width="match_parent" android:layout_height="match_parent"/>
 <LinearLayout android:id="@+id/wait" android:orientation="vertical" android:gravity="center" android:layout_gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content">
  <ProgressBar android:id="@+id/spin" android:indeterminateTint="@color/accent" android:layout_width="46dp" android:layout_height="46dp"/>
  <com.bsinaly.bsiptv.BsText android:id="@+id/waitTxt" android:textSize="16sp" android:textColor="@color/text" android:gravity="center" android:paddingTop="14dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
@@ -17,7 +18,7 @@
  </LinearLayout>
  <com.bsinaly.bsiptv.BsText android:id="@+id/clock" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text" android:layout_marginLeft="14dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
 </LinearLayout>
-<LinearLayout android:id="@+id/controls" android:orientation="vertical" android:background="@drawable/grad_bottom" android:paddingLeft="24dp" android:paddingRight="24dp" android:paddingTop="40dp" android:paddingBottom="14dp" android:visibility="gone" android:layout_gravity="bottom" android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:id="@+id/controls" android:orientation="vertical" android:background="@drawable/grad_bottom" android:paddingLeft="24dp" android:paddingRight="24dp" android:paddingTop="56dp" android:paddingBottom="16dp" android:visibility="gone" android:layout_gravity="bottom" android:layout_width="match_parent" android:layout_height="wrap_content">
  <LinearLayout android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
   <com.bsinaly.bsiptv.BsText android:id="@+id/timePos" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/text" android:minWidth="52dp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
   <SeekBar android:id="@+id/seek" android:max="1000" android:progressTint="@color/accent" android:thumbTint="@color/accent" android:secondaryProgressTint="#99FFFFFF" android:progressBackgroundTint="#66FFFFFF" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp"/>

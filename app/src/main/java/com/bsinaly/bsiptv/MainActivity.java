@@ -32,6 +32,7 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
     private View splash;
     private int tab = -1, wanted = 0;
     private boolean resumed = false;
+    private long backAt = -10000;
     private static boolean autoplayed = false;
     private static final Random RND = new Random();
 
@@ -197,6 +198,11 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
         if (tab > 0) {
             show(0);
             if (App.TV) screens[0].takeFocus();
+            return;
+        }
+        if (App.TV && android.os.SystemClock.elapsedRealtime() - backAt > 2500) {
+            backAt = android.os.SystemClock.elapsedRealtime();
+            Toast.makeText(this, "Appuie encore sur Retour pour quitter", Toast.LENGTH_SHORT).show();
             return;
         }
         super.onBackPressed();

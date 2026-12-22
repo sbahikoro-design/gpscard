@@ -71,7 +71,7 @@ public class PlayerActivity extends Activity {
 
     private FrameLayout root;
     private SurfaceView video;
-    private View wait, spin, failBtns, top, controls, zap;
+    private View cover, wait, spin, failBtns, top, controls, zap;
     private TextView waitTxt, pName, pNow, pNext, clock, timePos, timeDur, osd, zTitle, zCount;
     private ProgressBar pProg;
     private SeekBar seek;
@@ -170,6 +170,7 @@ public class PlayerActivity extends Activity {
     private void bind() {
         root = findViewById(R.id.root);
         video = findViewById(R.id.video);
+        cover = findViewById(R.id.cover);
         wait = findViewById(R.id.wait);
         spin = findViewById(R.id.spin);
         waitTxt = findViewById(R.id.waitTxt);
@@ -339,7 +340,9 @@ public class PlayerActivity extends Activity {
             public void onVideoSizeChanged(VideoSize s) { size = s; applyAspect(); }
 
             @Override
-            public void onRenderedFirstFrame() { android.util.Log.i("BSIPTV", "IMAGE OK " + channel.name); }
+            public void onRenderedFirstFrame() {
+                cover.setVisibility(View.GONE);
+                android.util.Log.i("BSIPTV", "IMAGE OK " + channel.name); }
 
             @Override
             public void onIsPlayingChanged(boolean p) { icons(); }
@@ -362,6 +365,7 @@ public class PlayerActivity extends Activity {
         h.removeCallbacks(startWatch);
         h.removeCallbacks(stallWatch);
         if (player != null) player.stop();
+        cover.setVisibility(View.VISIBLE); // jamais l'image de la chaîne d'avant sous le nom de la nouvelle
         waiting(c.name);
         banner();
         h.removeCallbacks(tune);
@@ -452,6 +456,7 @@ public class PlayerActivity extends Activity {
 
     private void fail(String t) {
         failed = true;
+        cover.setVisibility(View.VISIBLE);
         spin.setVisibility(View.GONE);
         waitTxt.setText(t);
         failBtns.setVisibility(inPip() ? View.GONE : View.VISIBLE);

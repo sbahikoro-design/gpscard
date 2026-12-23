@@ -41,7 +41,7 @@ class RingActivity : Activity() {
             addView(text(o.optString("t"), 34f, Color.WHITE, font)); addView(text(o.optString("n"), 18f, 0xFFDFE3FF.toInt()).apply { setPadding(0, dp(12), 0, 0) }) }) }
         col.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(16) })
         fun btn(s: String, bg: Int, fg: Int, a: String) = col.addView(Button(this).apply { text = s; isAllCaps = false; textSize = 20f; setTextColor(fg); typeface = font; stateListAnimator = null
-            background = GradientDrawable().apply { setColor(bg); cornerRadius = dp(32).toFloat() }; setOnClickListener { Alarms.act(applicationContext, a, id); finish() } }, LinearLayout.LayoutParams(-1, dp(64)).apply { topMargin = dp(12) })
+            background = GradientDrawable().apply { setColor(bg); cornerRadius = dp(32).toFloat() }; setOnClickListener { Alarms.act(applicationContext, a, this@RingActivity.id); finish() } }, LinearLayout.LayoutParams(-1, dp(64)).apply { topMargin = dp(12) })
         btn("Terminé", 0xFFE0244E.toInt(), Color.WHITE, Alarms.DONE); btn("Rappeler dans 10 minutes", Color.WHITE, 0xFF141A4D.toInt(), Alarms.SNOOZE); btn("Arrêter", 0xFF1A2590.toInt(), Color.WHITE, Alarms.STOP)
         setContentView(col)
         val say = try { JSONObject(getSharedPreferences("reglages", MODE_PRIVATE).getString("s", "{}")!!).optBoolean("say", true) } catch (e: Exception) { true }

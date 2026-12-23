@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     companion object {
         const val DICTATE = "com.bsinaly.bsnotes.DICTER"; private const val HOST = "bsnotes.local"
         private var live: WeakReference<MainActivity>? = null
+        val current get() = live?.get()
         fun tell(ev: String, x: Any?) { live?.get()?.js(ev, x) }
         fun recognize(c: Context, u: Uri, cb: (String?) -> Unit) = try {
             TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(InputImage.fromFilePath(c, u))

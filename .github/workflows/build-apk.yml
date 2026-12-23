@@ -38,7 +38,7 @@ jobs:
           disable-animations: true
           script: |
             adb logcat -c
-            gradle connectedDebugAndroidTest --no-daemon > test.log 2>&1 && echo OK > resultat.txt || echo ECHEC > resultat.txt
+            timeout 600 gradle connectedDebugAndroidTest --no-daemon > test.log 2>&1 && echo OK > resultat.txt || echo ECHEC > resultat.txt
             tail -50 test.log
             adb logcat -d -s BSTEST:I TestRunner:I AndroidRuntime:E chromium:I | tail -120
             for n in 1vide 2notes 3faire 4note 5alarme 6reglages; do adb pull /sdcard/Pictures/bs_$n.png $n.png; convert $n.png -resize 360x -quality 55 $n.jpg; echo "IMG $n $(base64 -w 0 $n.jpg)"; done || true

@@ -49,6 +49,8 @@ class MainActivity : Activity() {
         super.onCreate(b); live = WeakReference(this)
         web = WebView(this); setContentView(web); web.setBackgroundColor(0xFF2334C4.toInt())
         web.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; textZoom = (resources.configuration.fontScale * 100).toInt().coerceIn(85, 130) }
+        // Version d'essai seulement : le téléphone simulé de GitHub plante avec l'affichage accéléré des pages web.
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) web.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
         web.overScrollMode = android.view.View.OVER_SCROLL_NEVER; web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != HOST

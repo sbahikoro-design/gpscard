@@ -24,13 +24,14 @@ android {
     }
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("bs") }
-        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("bs") }
+        release { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }; isMinifyEnabled = false; signingConfig = signingConfigs.getByName("bs") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    packaging { jniLibs { useLegacyPackaging = true } }
     lint { abortOnError = false; checkReleaseBuilds = false }
 }
 

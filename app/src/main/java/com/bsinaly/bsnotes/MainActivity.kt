@@ -88,15 +88,17 @@ class MainActivity : Activity() {
     }
     private fun next() {
         if (!on) return
-        sr?.destroy(); sr = SpeechRecognizer.createSpeechRecognizer(this).apply { setRecognitionListener(ear)
+        drop(sr); sr = SpeechRecognizer.createSpeechRecognizer(this).apply { setRecognitionListener(ear)
             startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName).putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)) }
     }
+    /** Libère le micro hors du rappel en cours ; certains téléphones plantent sinon. */
+    private fun drop(s: SpeechRecognizer?) { if (s != null) h.post { try { s.cancel() } catch (e: Exception) { }; try { s.destroy() } catch (e: Exception) { } } }
     private var tail = ""
     fun stopVoice(msg: String) {
         if (!on) return
         on = false; window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val s = sr; sr = null; if (tail.isNotBlank()) js("final", tail); tail = ""; js("stop", msg); s?.setRecognitionListener(null); s?.cancel(); s?.destroy()
+        val s = sr; sr = null; if (tail.isNotBlank()) js("final", tail); tail = ""; js("stop", msg); drop(s)
     }
     private val ear = object : RecognitionListener {
         fun first(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()

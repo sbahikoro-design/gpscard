@@ -33,7 +33,7 @@ class AppTest {
         Log.i("BSTEST", "WebView " + js("navigator.userAgent.match(/Chrome.[0-9]+/)[0]"))
     }
 
-    @Test(timeout = 120000) fun t1_ranger() {
+    @Test(timeout = 170000) fun t1_ranger() {
         shot("1vide")
         js("cap.value=\"réunion avec l'équipe demain à 9h et préparer la présentation et acheter du riz, de l'huile et du savon\";organise()")
         until("deux notes") { js("notes.size") == "2" }; Thread.sleep(1200)
@@ -44,11 +44,11 @@ class AppTest {
         Alarms.rearm(ctx); assertNotNull("après redémarrage", ctx.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock)
     }
 
-    @Test(timeout = 120000) fun t2_alarme() {
-        js("{const n=clean({t:'Essai',k:[{i:'k1',t:'Appeler Moussa',d:today(),h:'23:59'}]});n.id='essai';save(n)}"); Thread.sleep(1200)
-        val at = System.currentTimeMillis() + 6000
-        Alarms.schedule(ctx, "[{\"id\":\"essai|k1\",\"t\":\"Appeler Moussa\",\"n\":\"Essai\",\"at\":$at,\"r\":\"\",\"ev\":\"14:30\"}]")
-        sh("input keyevent KEYCODE_SLEEP"); until("sonnerie", 25) { nm.activeNotifications.any { it.notification.channelId == "alarme" } }
+    @Test(timeout = 170000) fun t2_alarme() {
+        // Parcours réel : tâche à la minute suivante, écran éteint
+        js("{const d=new Date(Date.now()+75000);const n=clean({t:'Essai',k:[{i:'k1',t:'Appeler Moussa',d:iso(d),h:hm(d)}]});n.id='essai';save(n)}"); Thread.sleep(1500)
+        val at = ctx.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock.triggerTime
+        sh("input keyevent KEYCODE_SLEEP"); until("sonnerie", 90) { nm.activeNotifications.any { it.notification.channelId == "alarme" } }
         Log.i("BSTEST", "retard ms " + (System.currentTimeMillis() - at)); Thread.sleep(2500); shot("5alarme")
         val top = sh("dumpsys activity activities"); assertTrue("écran d'alarme affiché", top.lines().any { "ResumedActivity" in it && "RingActivity" in it })
         sh("input keyevent KEYCODE_WAKEUP"); sh("wm dismiss-keyguard")
@@ -59,7 +59,7 @@ class AppTest {
         until("tâche cochée") { js("notes.get('essai').k[0].o") == "true" }
     }
 
-    @Test(timeout = 120000) fun t3_photo() {
+    @Test(timeout = 170000) fun t3_photo() {
         val f = File(ctx.cacheDir, "t.png"); val b = Bitmap.createBitmap(1000, 300, Bitmap.Config.ARGB_8888)
         Canvas(b).apply { drawColor(Color.WHITE); drawText("Bonjour Odienné 2026", 40f, 170f, Paint().apply { textSize = 80f; isAntiAlias = true }) }
         f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -67,7 +67,7 @@ class AppTest {
         val t = q.poll(60, TimeUnit.SECONDS); Log.i("BSTEST", "photo lue : $t"); assertTrue("$t", t!!.contains("Bonjour"))
     }
 
-    @Test(timeout = 120000) fun t4_voix_partage() {
+    @Test(timeout = 170000) fun t4_voix_partage() {
         ins.runOnMainSync { a.startVoice() }; Thread.sleep(3000); Log.i("BSTEST", "voix : écoute=" + js("listening") + " message=" + js("toastText=document.querySelector('#toast span').textContent"))
         ins.runOnMainSync { a.stopVoice("") }; Thread.sleep(300); assertEquals("false", js("listening"))
         ctx.startActivity(Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Texte reçu de WhatsApp").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

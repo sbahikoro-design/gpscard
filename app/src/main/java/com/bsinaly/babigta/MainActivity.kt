@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Surface
 import android.view.View
@@ -26,6 +27,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.Locale
 import kotlin.math.atan2
@@ -39,6 +41,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     private var sensors: SensorManager? = null
     private var chooser: ValueCallback<Array<Uri>>? = null
     private var gone = false
+    private var listening = false
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +87,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
                 "json" -> "application/json"
                 "mp3" -> "audio/mpeg"
                 "woff2" -> "font/woff2"
+                "webp" -> "image/webp"
                 else -> "application/octet-stream"
             }
             val text = mime.startsWith("text") || mime.endsWith("javascript") || mime.endsWith("json")
@@ -129,6 +133,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == SPEAK) {
+            listening = false
+            val t = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: ""
+            web.evaluateJavascript("window.__heard&&__heard(" + JSONObject.quote(t) + ")", null)
+            return
+        }
         if (requestCode != PICK) return
         val out = ArrayList<Uri>()
         if (resultCode == RESULT_OK && data != null) {
@@ -163,6 +173,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
         @JavascriptInterface
         fun stop() {
             runOnUiThread { tts?.stop() }
+        }
+
+        /** Parler aux personnages : la reconnaissance vocale du téléphone renvoie le texte au jeu. */
+        @JavascriptInterface
+        fun listen() {
+            runOnUiThread {
+                val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Parle, on t'écoute")
+                }
+                try {
+                    listening = true
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(i, SPEAK)
+                } catch (e: Exception) {
+                    listening = false
+                    web.evaluateJavascript("window.__heard&&__heard('')", null)
+                }
+            }
         }
     }
 
@@ -220,10 +250,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
 
     override fun onPause() {
         // Pause + sauvegarde quand on quitte l'appli (appel, notification…)
-        if (!gone) web.evaluateJavascript("window.__pauseIfRacing&&__pauseIfRacing()", null)
+        // La fenêtre du micro passe devant le jeu sans l'interrompre
+        if (!gone && !listening) web.evaluateJavascript("window.__pauseIfRacing&&__pauseIfRacing()", null)
         tts?.stop()
         sensors?.unregisterListener(this)
-        if (!gone) web.onPause()
+        if (!gone && !listening) web.onPause()
         super.onPause()
     }
 
@@ -252,6 +283,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     private companion object {
         const val HOST = "appassets.androidplatform.net"
         const val PICK = 71
+        const val SPEAK = 72
         @Volatile var lastEnd = ""
     }
 }

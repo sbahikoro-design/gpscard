@@ -1,0 +1,2 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"><shortcut android:shortcutId="dicter" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/dicter" android:shortcutLongLabel="@string/dicter">
+<intent android:action="com.bsinaly.bsnotes.DICTER" android:targetPackage="com.bsinaly.bsnotes" android:targetClass="com.bsinaly.bsnotes.MainActivity" /></shortcut></shortcuts>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BS Notes</title>
+<style>
+@font-face{font-family:G;src:url(g.woff2);font-weight:800}@font-face{font-family:A;src:url(a4.woff2);font-weight:400}@font-face{font-family:A;src:url(a7.woff2);font-weight:700}
+:root{color-scheme:light;--bg:#fff;--pan:#fff;--ink:#141a4d;--mut:#555b8c;--band:#2334c4;--red:#d81f47;--l1:#d5d9f8;--l2:#aab2ee;--act:#2334c4;--on:#fff;--mic:#e0244e;--hi:#ffe94d;--h:G,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c0f30;--pan:#141845;--ink:#eceeff;--mut:#a9afe0;--band:#1a2590;--red:#ff6b88;--l1:#262c6b;--l2:#3a429a;--act:#a9b3ff;--on:#0c0f30}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 A,sans-serif;overflow-x:hidden}
+h1,h2,h3{font-family:var(--h);line-height:1.08;margin:0}p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 15px;border:1.5px solid var(--l2);border-radius:8px;background:var(--pan);font-weight:700}
+button:active{transform:scale(.97)}button:disabled{opacity:.45}
+button.main{background:var(--act);color:var(--on);border-color:var(--act)}
+button.ico{padding:0;width:44px;display:inline-grid;place-items:center;flex:none}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+svg.i{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.w{max-width:760px;margin:auto;padding-left:16px;padding-right:16px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nw{flex-wrap:nowrap}.gap{flex:1}
+.mut{color:var(--mut);font-size:14px}[hidden]{display:none!important}
+.sey{background-color:var(--pan);background-image:linear-gradient(90deg,transparent 40px,var(--red) 40px,var(--red) 41.5px,transparent 41.5px),repeating-linear-gradient(transparent 0,transparent 31px,var(--l2) 31px,var(--l2) 32px),repeating-linear-gradient(transparent 0,transparent 7px,var(--l1) 7px,var(--l1) 8px),repeating-linear-gradient(90deg,transparent 0,transparent 31px,var(--l1) 31px,var(--l1) 32px);background-attachment:local;border:0;padding:1px 14px 0 52px;line-height:32px;font-size:17px;width:100%;display:block;resize:none;border-radius:0}
+.fld{width:100%;min-height:46px;border:1.5px solid var(--l2);border-radius:8px;background:var(--pan);padding:8px 12px}
+.top{background:var(--band);color:#fff;padding:12px 0 24px}.top h1{font-size:29px}.top .mut{color:#dfe3ff}
+.sheet{margin-top:12px;border-radius:12px;overflow:hidden;color:var(--ink);background:var(--pan);box-shadow:0 10px 0 rgba(0,0,0,.2)}
+.sheet textarea{height:161px}textarea::placeholder,input::placeholder{color:var(--mut);opacity:1}
+.bar{padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1.5px solid var(--l2)}
+.mic{background:var(--mic);color:#fff;border:0;border-radius:99px;min-height:60px;padding:8px 24px 8px 18px;display:inline-flex;gap:9px;align-items:center;font:800 19px var(--h);box-shadow:0 0 0 calc(var(--lv,0)*1px) rgba(224,36,78,.33);transition:box-shadow .12s}
+.mic.s{min-height:44px;font-size:16px;padding:6px 16px 6px 12px}
+.bar button:not(.mic){padding:8px 11px;white-space:nowrap;font-size:15px}.nw button{flex:none}
+.live{padding:8px 14px;background:var(--hi);color:#141a4d;font-size:15px}
+main{padding-top:18px;padding-bottom:110px;min-height:60vh}
+nav{position:fixed;z-index:3;left:0;right:0;bottom:0;background:var(--bg);border-top:1.5px solid var(--l2);display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{border:0;border-radius:0;background:none;font:800 13px var(--h);display:grid;justify-items:center;gap:2px;padding:7px 2px 8px;color:var(--mut);position:relative}
+nav button[aria-current=true]{color:var(--ink)}nav button[aria-current=true] svg{background:var(--hi);color:#141a4d;box-shadow:0 0 0 5px var(--hi);border-radius:4px}
+nav b{position:absolute;top:2px;left:calc(50% + 12px);background:var(--mic);color:#fff;font:700 12px/19px A;min-width:19px;border-radius:9px;padding:0 5px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:12px -16px 14px;padding:3px 16px}.chips button{flex:none;border-radius:99px;font-weight:400;padding:6px 14px}.chips button[aria-pressed=true]{background:var(--act);color:var(--on)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:14px}
+.card{text-align:left;font-weight:400;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:10px;align-items:stretch}
+.card header{background:var(--c);color:#fff;padding:9px 14px;font:800 18px/1.2 var(--h);display:flex;gap:8px;justify-content:space-between;overflow-wrap:anywhere}
+.card div{padding:10px 14px}.card div p{white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.card footer{padding:0 14px 10px;font-size:14px;color:var(--mut)}.pg{height:6px;background:var(--l1);border-radius:9px;margin-top:9px;overflow:hidden;display:block}.pg i{display:block;height:100%;background:var(--act)}
+.empty{grid-column:1/-1;display:grid;gap:12px}.empty h2{font-size:27px}.empty button{text-align:left;font-weight:400}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px}.week button{padding:6px 0;font-weight:400;font-size:13px;line-height:1.3;border-radius:8px}.week b{display:block;font:800 19px var(--h)}.week i{display:block;height:6px;margin:3px auto 0;border-radius:9px;background:var(--mic);width:0}
+.week button[aria-pressed=true]{background:var(--act);color:var(--on)}.week .t{background:var(--hi);color:#141a4d}
+.tk{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--l2);min-height:54px}
+input[type=checkbox]{width:24px;height:24px;margin:10px;accent-color:var(--mic);flex:none}
+.tk b{font-weight:400;overflow-wrap:anywhere}.tk button{border:0;background:none;color:var(--act);font-weight:400;font-size:14px;padding:4px;max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp{font-size:21px;margin:20px 0 4px}.late{color:var(--red)}.now span{background:var(--hi);color:#141a4d;padding:0 8px}
+.msg{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}.me{background:var(--act);color:var(--on);padding:10px 14px;border-radius:12px 12px 2px 12px;width:fit-content;max-width:88%;margin-left:auto}
+.msg button{min-height:32px;padding:1px 9px;font-size:14px;margin:2px;color:var(--act);white-space:normal;text-align:left}
+#dlg{position:fixed;z-index:5;top:0;right:0;bottom:0;left:0;background:var(--bg);overflow-y:auto;overflow-x:hidden}
+.eh{position:sticky;top:0;z-index:2;background:var(--c,var(--band));color:#fff;padding:8px 10px;display:flex;gap:6px;align-items:center}.eh button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}.eh button[aria-pressed=true]{background:var(--hi);color:#141a4d}
+.ed{padding-top:12px;padding-bottom:60px;display:grid;gap:14px}
+#eT{border:0;border-bottom:2px solid var(--l2);background:none;font:800 26px/1.2 var(--h);width:100%;padding:6px 0;border-radius:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two label{font-size:14px;color:var(--mut)}.two .fld{color:var(--ink);font-size:16px}
+.sw{display:flex;gap:4px}.sw button{width:38px;min-height:38px;padding:0;border-radius:99px;border:5px solid var(--bg);background:var(--c)}.sw button[aria-pressed=true]{outline:2px solid var(--ink)}
+.et{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;border-bottom:1px solid var(--l2);padding:4px 0}.et>input:not([type=checkbox]){border:0;background:none;min-height:44px;width:100%}.et .dt{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-left:44px;padding-bottom:4px}.dt input,.dt select{min-height:40px;border:1px solid var(--l1);border-radius:6px;background:var(--pan);color:var(--mut);padding:2px 6px;font-size:14px}.dn{text-decoration:line-through;color:var(--mut)}.et .ico{border:0;background:none}
+#eB{min-height:288px;border:1.5px solid var(--l2);border-radius:8px;overflow:hidden;padding-bottom:32px}
+.res{border:2px solid var(--act);border-radius:10px;padding:12px;display:grid;gap:10px}.res pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+h3{font-size:19px}.set{display:grid;gap:10px;padding:16px 0;border-bottom:1px solid var(--l2)}.set label{display:flex;gap:8px;align-items:center;justify-content:space-between}.set select,.set input[type=time]{min-height:44px;border:1.5px solid var(--l2);border-radius:8px;background:var(--pan);padding:4px 8px}.set input[type=checkbox]{margin:4px}
+.warn{background:var(--hi);color:#141a4d;padding:12px;border-radius:8px;display:grid;gap:8px}.warn button{background:#fff;color:#141a4d}
+#toast{position:fixed;z-index:9;left:16px;right:16px;bottom:84px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#141a4d;color:#fff;border-radius:10px;padding:10px 14px;box-shadow:0 0 0 1.5px #aab2ee;display:flex;align-items:center;gap:10px}#toast button{background:var(--hi);color:#141a4d;border:0;flex:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="top" id="top"><div class="w"><div class="row"><h1>BS Notes</h1><span class="mut" id="day"></span></div>
+ <div class="sheet"><textarea class="sey" id="cap" aria-label="Dites ou écrivez tout en vrac" placeholder="Parlez ou écrivez en vrac, je range tout : notes, tâches, dates, alarmes."></textarea>
+ <div class="live" id="capLive" hidden></div>
+ <div class="bar"><button class="mic" id="capMic" data-mic="cap"></button><button class="main" id="org">Organiser</button><button id="raw">Garder tel quel</button><button id="pic">Photo vers texte</button></div></div></div></header>
+<main class="w">
+ <section id="v-notes"><input type="search" class="fld" id="q" placeholder="Rechercher dans les notes" aria-label="Rechercher"><div class="chips" id="cats"></div><div id="grid"></div><p style="margin-top:16px"><button id="more" hidden>Afficher plus de notes</button></p></section>
+ <section id="v-todo" hidden><h1 style="font-size:29px;margin-bottom:12px">À faire</h1><div id="warn"></div><div class="week" id="week"></div><div id="todo"></div></section>
+ <section id="v-ask" hidden><h1 style="font-size:29px;margin-bottom:12px">Demander à mes notes</h1><div id="chat" aria-live="polite"></div><div class="row" id="sugg"></div>
+  <div style="display:grid;gap:8px;margin-top:16px"><textarea class="fld" id="ask" rows="2" aria-label="Votre question" placeholder="Ex. quoi de prévu demain ?"></textarea><div class="live" id="askLive" hidden></div><div class="row"><button class="mic s" data-mic="ask"></button><button class="main" id="askGo">Demander</button><button id="askClr">Effacer</button></div></div></section>
+ <section id="v-set" hidden><h1 style="font-size:29px">Réglages</h1>
+  <div class="set"><h3>Alarmes</h3><label>Sonner<select id="sLead"><option value="0">à l'heure exacte</option><option value="5">5 min avant</option><option value="15">15 min avant</option><option value="30">30 min avant</option><option value="60">1 h avant</option></select></label>
+   <label>Tâches datées sans heure<input type="checkbox" id="sDef"></label><label>Heure de rappel de ces tâches<input type="time" id="sDefH"></label><label>Lire la tâche à voix haute<input type="checkbox" id="sSay"></label>
+   <div id="perms" style="display:grid;gap:8px"></div><div class="row"><button class="main" id="test">Tester l'alarme (10 s)</button><button id="bat">Autoriser en arrière-plan</button></div>
+   <p class="mut">Sur Tecno, Infinix, Itel, Xiaomi : autorisez aussi le démarrage automatique de BS Notes, sinon le téléphone peut bloquer les alarmes.</p></div>
+  <div class="set"><h3>Apparence</h3><label>Thème<select id="sTheme"><option value="">comme le téléphone</option><option value="light">clair</option><option value="dark">nuit</option></select></label></div>
+  <div class="set"><h3>IA en ligne (facultatif)</h3><p>BS Notes comprend et range sans Internet. Une clé personnelle Gemini ou Claude ajoute la traduction, la rédaction libre et des réponses plus fines.</p><p class="mut" id="keyS"></p>
+   <input class="fld" id="key" type="password" placeholder="Collez votre clé ici" autocomplete="off" aria-label="Clé IA"><div class="row"><button class="main" id="keyGo">Enregistrer la clé</button><button id="keyX">Retirer la clé</button></div><p class="mut">La clé reste sur ce téléphone. Avec une clé, le texte traité est envoyé au service choisi, et l'usage peut être facturé par lui.</p></div>
+  <div class="set"><h3>Sauvegarde</h3><div class="row"><button id="bak">Exporter mes notes</button><button id="imp">Restaurer</button></div><p class="mut">Le fichier marche aussi avec la version web de BS Notes.</p></div>
+  <div class="set"><h3>Corbeille</h3><div id="bin"></div></div><p class="mut" style="padding:16px 0">BS Notes 1.0, par BSINALY</p></section>
+</main>
+<nav id="tabs"></nav>
+<div id="dlg" role="dialog" aria-label="Note" hidden><div class="eh"><button class="ico" id="eX" aria-label="Fermer la note"></button><span class="gap"></span><button class="ico" id="eU" aria-label="Annuler"></button><button class="ico" id="eR" aria-label="Rétablir"></button><button id="eP" aria-pressed="false">Épingler</button><button class="ico" id="eD" aria-label="Mettre à la corbeille"></button></div>
+ <div class="ed w"><input id="eT" aria-label="Titre" placeholder="Titre de la note"><div class="two"><label>Catégorie<input class="fld" id="eC" list="cl"></label><label>Mots-clés<input class="fld" id="eG" placeholder="budget, Touba"></label></div><datalist id="cl"></datalist><div class="sw" id="eW" role="group" aria-label="Couleur"></div>
+  <div class="row"><button class="mic s" data-mic="eB"></button><button id="eL">Écouter</button><button id="eY">Copier</button><button id="eF">Partager</button></div><div class="live" id="eBLive" hidden></div>
+  <textarea class="sey" id="eB" aria-label="Contenu"></textarea><p class="mut" id="eN"></p>
+  <section><h3>Tâches</h3><div id="eK"></div><div class="row nw" style="margin-top:8px"><input class="fld" id="eA" placeholder="Ex. appeler Awa demain 9h" aria-label="Nouvelle tâche"><button id="eAA">Ajouter</button></div></section>
+  <section style="display:grid;gap:10px"><h3>Assistant</h3><div class="row" id="eI"></div><div class="row nw" id="eQR"><input class="fld" id="eQ" placeholder="Autre consigne à l'IA" aria-label="Consigne libre"><button class="main" id="eQQ">Lancer</button></div><div class="res" id="eO" hidden><pre id="eOT" aria-live="polite"></pre><div class="row" id="eOB"></div></div></section>
+  <section id="eZ" hidden><h3>Notes liées</h3><div class="row" id="eZL" style="margin-top:8px"></div></section></div></div>
+<div id="toast" role="status" hidden><span></span><button hidden>Annuler</button></div>
+<script src="moteur.js"></script>
+<script src="app.js"></script>
+</body></html>

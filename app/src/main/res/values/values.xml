@@ -1,0 +1,8 @@
+<resources>
+    <string name="dicter">Dicter une note</string>
+    <style name="Theme.Bs" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#2334C4</item>
+        <item name="android:navigationBarColor">#141A4D</item>
+        <item name="android:windowBackground">@drawable/fond</item>
+    </style>
+</resources>

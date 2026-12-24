@@ -2,6 +2,7 @@ package com.bsinaly.babigta
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -14,8 +15,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.provider.MediaStore
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.util.Base64
 import android.view.Surface
 import android.view.View
 import android.view.WindowManager
@@ -204,6 +207,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
         /** Cause du dernier arrêt de l'affichage : « mémoire », « affichage » ou vide. */
         @JavascriptInterface
         fun end(): String = lastEnd
+
+        /** Mode photo : range l'image dans la galerie (dossier « BSINALY BABI CITY »), sans permission à demander. */
+        @JavascriptInterface
+        fun photo(b64: String, name: String): Boolean {
+            if (Build.VERSION.SDK_INT < 29) return false
+            return try {
+                val data = Base64.decode(b64, Base64.DEFAULT)
+                val v = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/BSINALY BABI CITY")
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return false
+                contentResolver.openOutputStream(uri)?.use { it.write(data) } ?: return false
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
 
         @Suppress("DEPRECATION")
         @JavascriptInterface

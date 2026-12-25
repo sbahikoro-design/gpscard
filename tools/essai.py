@@ -147,6 +147,17 @@ else:
     shot("fin_zapping"); key("BACK"); front(); mem("retour accueil")
     sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); shot("paysage", 4)
     sh("settings put system user_rotation 0"); time.sleep(3)
+# Un code ne se déplace pas : ni vers un autre appareil, ni avec les données de l'appli
+def autre(): return json.loads(urllib.request.urlopen(f"{S}/exec?api=acces&code={CODE}&appareil=autre-box-1&modele=Autre").read())
+assert autre().get("erreur") == "appareils", "un second appareil doit être refusé"
+if KIND.startswith("telephone_ancien"): # sur Android 7, on peut simuler un autre appareil avec les mêmes données
+    vrai = sh("settings get secure android_id").strip()
+    sh(f"am force-stop {PKG}"); sh("settings put secure android_id 0123456789abcdef"); front(); time.sleep(6); shot("donnees_copiees", 0)
+    assert ecran_code(), "des données copiées ne doivent rien ouvrir"
+    chiffres(CODE); time.sleep(6); shot("code_deplace", 0); assert ecran_code(), "le code ne doit pas s'activer ailleurs"
+    sh(f"am force-stop {PKG}"); sh(f"settings put secure android_id {vrai}"); front(); time.sleep(5); chiffres(CODE); time.sleep(8)
+    assert not ecran_code(), "le vrai propriétaire doit pouvoir revenir"
+    print("CODE LIÉ À L'APPAREIL OK")
 # L'administrateur coupe, rend et limite l'accès
 sh(f"am force-stop {PKG}"); admin("agir", CODE, "suspendre"); front(); time.sleep(9); shot("suspendu", 0)
 assert ecran_code(), "un accès suspendu doit fermer l'appli"

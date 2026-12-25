@@ -40,8 +40,9 @@ Pour que tes utilisateurs n'aient rien à taper, l'adresse peut être inscrite d
 ## Au quotidien
 
 - **Bouquets** : ajoute un lien M3U, un compte Xtream ou une chaîne seule. « Tester » dit combien de chaînes ont été trouvées. Le bouquet de l'appli peut être limité à certaines catégories.
-- **Codes** : nom du client, durée, nombre d'appareils, bouquets, puis « Créer ». Envoie le code par WhatsApp. La durée commence à la première utilisation.
-- **Prolonger, suspendre, libérer l'appareil** : dans la fiche du code. L'appli s'en aperçoit à l'ouverture, et au plus tard environ 30 minutes après si elle est déjà ouverte.
+- **Codes** : nom du client, durée, bouquets, puis « Créer ». Envoie le code par WhatsApp. Le premier appareil qui l'active en devient le seul propriétaire, et la durée commence à ce moment.
+- **Prolonger, suspendre** : dans la fiche du code. L'appli s'en aperçoit à l'ouverture, et au plus tard environ 30 minutes après si elle est déjà ouverte.
+- **Détacher de l'appareil** : seulement si une box est perdue, remplacée ou remise à zéro. Toi seul peux le faire. Sans cela, le code refuse tout autre appareil.
 
 ## Modifier le script plus tard
 

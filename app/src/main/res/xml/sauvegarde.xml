@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L'accès par code ne suit jamais une sauvegarde vers un autre appareil -->
+<full-backup-content><exclude domain="sharedpref" path="acces.xml"/></full-backup-content>

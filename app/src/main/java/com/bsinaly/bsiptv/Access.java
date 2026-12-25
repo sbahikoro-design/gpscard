@@ -65,6 +65,7 @@ final class Access {
     static void init(Context c) {
         app = c.getApplicationContext();
         p = app.getSharedPreferences("acces", Context.MODE_PRIVATE);
+        refuseCopy();
         read();
         wasOk = ok();
         MAIN.postDelayed(new Runnable() {
@@ -200,22 +201,38 @@ final class Access {
         return p.getString("serveurAuto", "");
     }
 
+    /** Identifiant de cet appareil : l'adresse MAC n'est plus lisible depuis Android 6, l'identifiant Android la remplace. */
     @SuppressLint("HardwareIds")
-    static String device() {
-        String id = p.getString("appareil", "");
-        if (!id.isEmpty()) return id;
+    private static String hardware() {
         try {
             String a = Settings.Secure.getString(app.getContentResolver(), Settings.Secure.ANDROID_ID);
-            if (a == null || a.length() < 8) a = java.util.UUID.randomUUID().toString();
+            if (a == null || a.length() < 8) return "";
             byte[] h = MessageDigest.getInstance("SHA-256").digest(("bsiptv" + a).getBytes("UTF-8"));
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < 12; i++) sb.append(String.format("%02x", h[i]));
-            id = sb.toString();
+            return sb.toString();
         } catch (Exception e) {
-            id = java.util.UUID.randomUUID().toString().replace("-", "");
+            return "";
         }
-        p.edit().putString("appareil", id).apply();
+    }
+
+    static String device() {
+        String id = p.getString("appareil", "");
+        if (id.isEmpty()) {
+            id = hardware();
+            if (id.isEmpty()) id = java.util.UUID.randomUUID().toString().replace("-", "");
+            p.edit().putString("appareil", id).apply();
+        }
         return id;
+    }
+
+    /** Un accès recopié depuis un autre appareil ne sert à rien : tout est oublié. */
+    private static void refuseCopy() {
+        String was = p.getString("appareil", ""), is = hardware();
+        if (was.isEmpty() || is.isEmpty() || was.equals(is)) return;
+        String srv = server(), auto = p.getString("serveurAuto", "");
+        p.edit().clear().putString("serveur", srv).putString("serveurAuto", auto).putString("appareil", is)
+                .putString("reason", "Cet accès appartient à un autre appareil.").apply();
     }
 
     private static String get(String url) throws Exception {

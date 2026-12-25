@@ -14,7 +14,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 
 public class App extends Application {
-    static final String VERSION = "16.0";
+    static final String VERSION = "16.1";
     static Typeface MEDIUM, BOLD;
     static boolean TV;
 

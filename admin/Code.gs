@@ -61,11 +61,14 @@ function api_(p) {
     var now = Date.now();
     if (c.statut === 'suspendu') return non_('suspendu', 'Ton accès est suspendu.');
     if (c.expireLe && c.expireLe <= now) return non_('expire', 'Ton accès est terminé.');
-    // Appareils autorisés
-    var liste = lire_('Appareils').filter(function (a) { return a.code === code; });
-    var moi = liste.filter(function (a) { return a.appareil === app; })[0];
-    if (!moi && liste.length >= Number(c.appareilsMax || 1)) {
-      return non_('appareils', 'Ce code est déjà utilisé sur ' + (liste.length > 1 ? liste.length + ' autres appareils.' : 'un autre appareil.'));
+    // Un code = un appareil : le premier qui l'active en devient le seul propriétaire
+    var liste = lire_('Appareils').filter(function (a) { return a.code === code; })
+      .sort(function (x, y) { return x.premierLe - y.premierLe; });
+    var moi = liste[0] && liste[0].appareil === app ? liste[0] : null;
+    if (!moi && liste.length) {
+      var refus = 'refus_' + code + '_' + app;
+      if (!cache.get(refus)) { cache.put(refus, '1', 3600); journal_('Autre appareil refusé', code, net_(p.modele, 60)); }
+      return non_('appareils', 'Ce code est déjà lié à un autre appareil.');
     }
     var infos = { modele: net_(p.modele, 60), version: net_(p.version, 12), dernierLe: now };
     if (moi) modifier_('Appareils', moi._l, infos);
@@ -198,14 +201,13 @@ function nouveau_() {
 }
 
 function verifCode_(o) {
-  var u = String(o.unite), d = Math.floor(Number(o.duree)), m = Math.floor(Number(o.appareilsMax));
+  var u = String(o.unite), d = Math.floor(Number(o.duree));
   if (!UNITES.hasOwnProperty(u)) throw new Error('Durée inconnue.');
   if (u !== 'illimite' && !(d >= 1 && d <= 1000)) throw new Error('Indique une durée entre 1 et 1000.');
-  if (!(m >= 1 && m <= 50)) throw new Error('Indique entre 1 et 50 appareils.');
   var ids = lire_('Bouquets').map(function (b) { return b.id; });
   var b = (o.bouquets || []).filter(function (x) { return ids.indexOf(x) >= 0; });
   if (!b.length) throw new Error('Choisis au moins un bouquet.');
-  return { client: net_(o.client, 60), telephone: net_(o.telephone, 30), note: net_(o.note, 200), duree: u === 'illimite' ? '' : d, unite: u, appareilsMax: m, bouquets: b.join(',') };
+  return { client: net_(o.client, 60), telephone: net_(o.telephone, 30), note: net_(o.note, 200), duree: u === 'illimite' ? '' : d, unite: u, appareilsMax: 1, bouquets: b.join(',') };
 }
 
 function modifierCode(jeton, code, o) {
@@ -236,7 +238,7 @@ function agir(jeton, code, action, n, unite) {
       enleve_('Appareils', function (a) { return a.code === c.code; });
       enleve_('Codes', function (x) { return x.code === c.code; });
     } else throw new Error('Action inconnue.');
-    journal_({ suspendre: 'Suspension', reactiver: 'Réactivation', prolonger: 'Prolongation', liberer: 'Appareils libérés', supprimer: 'Suppression' }[action],
+    journal_({ suspendre: 'Suspension', reactiver: 'Réactivation', prolonger: 'Prolongation', liberer: 'Appareil détaché', supprimer: 'Suppression' }[action],
       c.code, action === 'prolonger' ? (unite === 'illimite' ? 'illimité' : n + ' ' + unite) : c.client);
     return true;
   });

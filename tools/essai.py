@@ -63,7 +63,11 @@ cat = "LEANBACK_LAUNCHER" if TV else "LAUNCHER"
 START = f"am start -W -a android.intent.action.MAIN -c android.intent.category.{cat} -n {PKG}/.MainActivity"
 import json, urllib.request
 S = "http://localhost:8080"
-srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w")); time.sleep(1.5)
+srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w"), stderr=subprocess.STDOUT)
+import atexit; atexit.register(srv.kill)
+for _ in range(60):
+    try: urllib.request.urlopen(S + "/_jeton"); break
+    except OSError: time.sleep(0.5)
 JETON = urllib.request.urlopen(S + "/_jeton").read().decode()
 def admin(f, *a):
     r = json.loads(urllib.request.urlopen(urllib.request.Request(S + "/_appel?f=" + f, data=json.dumps([JETON, *a]).encode())).read())
@@ -78,11 +82,14 @@ def ecran_code(): return find("Entre ton code") is not None
 print(sh(START)); time.sleep(6)
 size = re.search(r"(\d+)x(\d+)", sh("wm size")); W, H = int(size[1]), int(size[2])
 shot("code", 2)
-assert ecran_code(), "l'écran de code devrait s'afficher"
+for _ in range(6): # Android peut poser un message à lui par-dessus au démarrage
+    if ecran_code(): break
+    tap("Wait"); time.sleep(4); sh(START)
+else: raise SystemExit("l'écran de code devrait s'afficher")
+if TV: key("DPAD_CENTER", "DPAD_UP", "DPAD_CENTER", "DPAD_LEFT", "DPAD_CENTER", gap=1); shot("telecommande", 0); assert find("Code : 521"), "le pavé doit marcher à la télécommande"; key("DEL", "DEL", "DEL")
 tap("Adresse du serveur"); time.sleep(2); sh("input text http://10.0.2.2:8080/exec"); time.sleep(1); shot("serveur", 0)
 tap("Enregistrer") or tap("ENREGISTRER"); time.sleep(1)
 chiffres("1234567890"); shot("mauvais_code", 5)
-for _ in range(10): sh("input keyevent KEYCODE_DEL")
 chiffres(CODE); time.sleep(3); shot("bon_code", 5)
 assert not ecran_code(), "le bon code devrait ouvrir l'appli"
 def mem(where):

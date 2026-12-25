@@ -24,7 +24,7 @@ final class GateView extends ScrollView {
     private final ProgressBar spin;
     private View five;
     private String digits = "";
-    private boolean sending = false;
+    private boolean sending = false, refused = false;
 
     GateView(MainActivity a) {
         super(a);
@@ -33,10 +33,11 @@ final class GateView extends ScrollView {
         setBackgroundColor(a.getColor(R.color.bg));
         setClickable(true);
         boolean wide = Ui.wide(a);
+        boolean small = !wide && a.getResources().getConfiguration().screenHeightDp < 700; // tout tient sans défiler
         LinearLayout root = box(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
         int s = Ui.dp(a, wide ? 36 : 24);
-        root.setPadding(s, Ui.dp(a, 18), s, Ui.dp(a, 18));
+        root.setPadding(s, Ui.dp(a, small ? 6 : 18), s, Ui.dp(a, small ? 6 : 18));
         addView(root, new LayoutParams(-1, -1));
 
         LinearLayout left = box(LinearLayout.VERTICAL);
@@ -45,16 +46,17 @@ final class GateView extends ScrollView {
         logo.setImageResource(R.drawable.ic_launcher);
         logo.setClipToOutline(true);
         ImageLoader.bg(logo, 0xFF111A2E, 0xFF111A2E, 20);
-        int ls = Ui.dp(a, App.TV ? 110 : wide ? 72 : 88);
+        int ls = Ui.dp(a, App.TV ? 110 : wide ? 72 : small ? 46 : 88);
         left.addView(logo, new LinearLayout.LayoutParams(ls, ls));
         BsText t = text(wide ? 28 : 26, R.color.text, true);
         t.setText("Entre ton code");
-        t.setPadding(0, Ui.dp(a, 16), 0, 0);
-        left.addView(t);
+        t.setPadding(0, Ui.dp(a, small ? 6 : 16), 0, 0);
+        t.setGravity(wide ? Gravity.START : Gravity.CENTER);
+        left.addView(t, new LinearLayout.LayoutParams(-1, -2));
         info = text(15, R.color.text2, false);
         info.setGravity(wide ? Gravity.START : Gravity.CENTER);
         info.setLineSpacing(0, 1.25f);
-        info.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 12));
+        info.setPadding(0, Ui.dp(a, small ? 2 : 8), 0, Ui.dp(a, small ? 6 : 12));
         left.addView(info, new LinearLayout.LayoutParams(-1, -2));
         final LinearLayout links = box(LinearLayout.HORIZONTAL);
         links.addView(chip("Adresse du serveur", this::askServer));
@@ -68,10 +70,11 @@ final class GateView extends ScrollView {
         shown.setSingleLine(true);
         shown.setBackgroundResource(R.drawable.field_bg);
         int pad = Ui.dp(a, 292);
-        right.addView(shown, new LinearLayout.LayoutParams(pad, Ui.dp(a, 60)));
+        right.addView(shown, new LinearLayout.LayoutParams(pad, Ui.dp(a, small ? 48 : 60)));
         String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "C"};
         for (int r = 0; r < 4; r++) {
             LinearLayout row = box(LinearLayout.HORIZONTAL);
+            row.setBaselineAligned(false);
             for (int c = 0; c < 3; c++) {
                 final String k = keys[r * 3 + c];
                 BsText b = text(k.equals("C") ? 15 : 23, R.color.text, true);
@@ -83,13 +86,13 @@ final class GateView extends ScrollView {
                 b.setFocusable(true);
                 b.setClickable(true);
                 b.setOnClickListener(v -> press(k));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 92), Ui.dp(a, App.TV || wide ? 50 : 58));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 92), Ui.dp(a, small ? 44 : App.TV || wide ? 50 : 58));
                 lp.setMargins(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4));
                 if (k.equals("5")) five = b;
                 row.addView(b, lp);
             }
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
-            if (r == 0) rp.topMargin = Ui.dp(a, 10);
+            if (r == 0) rp.topMargin = Ui.dp(a, small ? 4 : 10);
             right.addView(row, rp);
         }
         FrameLayout foot = new FrameLayout(a);
@@ -100,7 +103,7 @@ final class GateView extends ScrollView {
         go.setFocusable(true);
         go.setClickable(true);
         go.setOnClickListener(v -> send());
-        foot.addView(go, new FrameLayout.LayoutParams(-1, Ui.dp(a, 48)));
+        foot.addView(go, new FrameLayout.LayoutParams(-1, Ui.dp(a, small ? 44 : 48)));
         spin = new ProgressBar(a);
         spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(a.getColor(R.color.accent)));
         spin.setVisibility(GONE);
@@ -119,7 +122,7 @@ final class GateView extends ScrollView {
             root.addView(left, new LinearLayout.LayoutParams(-1, -2));
             root.addView(right, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.topMargin = Ui.dp(a, 16);
+            lp.topMargin = Ui.dp(a, small ? 8 : 16);
             root.addView(links, lp);
         }
         if (Access.hasCode()) digits = Access.code();
@@ -180,6 +183,8 @@ final class GateView extends ScrollView {
 
     private void press(String k) {
         if (sending) return;
+        if (refused && digits.length() == LEN && !k.equals("⌫")) digits = ""; // un nouveau chiffre recommence le code
+        refused = false;
         if (k.equals("⌫")) digits = digits.isEmpty() ? "" : digits.substring(0, digits.length() - 1);
         else if (k.equals("C")) digits = "";
         else if (digits.length() < LEN) digits += k;
@@ -199,6 +204,7 @@ final class GateView extends ScrollView {
         go.setVisibility(INVISIBLE);
         Access.activate(digits, (ok, text) -> {
             sending = false;
+            refused = !ok;
             spin.setVisibility(GONE);
             go.setVisibility(VISIBLE);
             if (!text.isEmpty()) say(text, true);

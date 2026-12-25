@@ -157,7 +157,7 @@ function deconnexion(jeton) { CacheService.getScriptCache().remove('session_' + 
 function tout(jeton) {
   garde_(jeton);
   var app = {};
-  lire_('Appareils').forEach(function (a) { (app[a.code] = app[a.code] || []).push({ modele: a.modele, dernierLe: a.dernierLe, version: a.version }); });
+  lire_('Appareils').sort(function (x, y) { return x.premierLe - y.premierLe; }).forEach(function (a) { (app[a.code] = app[a.code] || []).push({ appareil: a.appareil.slice(0, 8), modele: a.modele, dernierLe: a.dernierLe, version: a.version }); });
   return {
     codes: lire_('Codes').map(function (c) { c.appareils = app[c.code] || []; delete c._l; return c; }).reverse(),
     bouquets: lire_('Bouquets').sort(function (a, b) { return a.ordre - b.ordre; }).map(function (b) { delete b._l; return b; }),

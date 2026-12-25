@@ -57,7 +57,7 @@ def results():
     return [re.sub(r"^.*BSIPTV *: ", "", l) for l in log.splitlines() if "BSIPTV" in l and "beginning" not in l]
 
 subprocess.run(["adb", "install", "-r", "-g", "app-release.apk"], check=True)
-sh("settings put secure immersive_mode_confirmations confirmed"); sh("logcat -c")
+sh("settings put secure immersive_mode_confirmations confirmed"); sh("settings put global hide_error_dialogs 1"); sh("logcat -c")
 subprocess.run(["adb", "logcat", "-c"])
 cat = "LEANBACK_LAUNCHER" if TV else "LAUNCHER"
 START = f"am start -W -a android.intent.action.MAIN -c android.intent.category.{cat} -n {PKG}/.MainActivity"
@@ -84,7 +84,7 @@ size = re.search(r"(\d+)x(\d+)", sh("wm size")); W, H = int(size[1]), int(size[2
 shot("code", 2)
 for _ in range(6): # Android peut poser un message à lui par-dessus au démarrage
     if ecran_code(): break
-    tap("Wait"); time.sleep(4); sh(START)
+    tap("Wait"); sh("am force-stop com.google.android.apps.nexuslauncher"); time.sleep(6); sh(START)
 else: raise SystemExit("l'écran de code devrait s'afficher")
 if TV: key("DPAD_CENTER", "DPAD_UP", "DPAD_CENTER", "DPAD_LEFT", "DPAD_CENTER", gap=1); shot("telecommande", 0); assert find("Code : 521"), "le pavé doit marcher à la télécommande"; key("DEL", "DEL", "DEL")
 tap("Adresse du serveur"); time.sleep(2); sh("input text http://10.0.2.2:8080/exec"); time.sleep(1); shot("serveur", 0)

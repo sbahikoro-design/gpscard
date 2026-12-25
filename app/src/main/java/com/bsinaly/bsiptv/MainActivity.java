@@ -22,13 +22,15 @@ import java.io.FileInputStream;
 import java.util.List;
 import java.util.Random;
 
-public class MainActivity extends Activity implements Repo.Listener, CardAdapter.Host {
+public class MainActivity extends Activity implements Repo.Listener, Access.Listener, CardAdapter.Host {
     private static final String[] TABS = {"Accueil", "Chaînes", "Films", "Recherche", "Réglages"};
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_tv, R.drawable.ic_movie, R.drawable.ic_search, R.drawable.ic_settings};
 
     private final Screen[] screens = new Screen[TABS.length];
     private final View[] navs = new View[TABS.length];
-    private FrameLayout content;
+    private FrameLayout content, all;
+    private LinearLayout root;
+    private GateView gate;
     private View splash;
     private int tab = -1, wanted = 0;
     private boolean resumed = false;
@@ -45,7 +47,7 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
         }
         if (b != null) wanted = b.getInt("tab", 0);
         boolean side = Ui.wide(this);
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(side ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         root.setBackgroundColor(getColor(R.color.bg));
         content = new FrameLayout(this);
@@ -79,13 +81,52 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
             root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
             root.addView(nav, new LinearLayout.LayoutParams(-1, -2));
         }
-        FrameLayout all = new FrameLayout(this);
+        all = new FrameLayout(this);
         all.addView(root);
         if (!Repo.ready) all.addView(splash = splash());
         setContentView(all);
         Repo.listen(this);
+        Access.listen(this);
+        onAccessChanged();
         if (Repo.ready) onRepoChanged();
         showCrash();
+    }
+
+    /** Écran de code tant que l'accès n'est pas ouvert, l'appli ensuite. */
+    @Override
+    public void onAccessChanged() {
+        if (isFinishing() || root == null) return;
+        if (Access.ok()) {
+            if (gate != null) {
+                all.removeView(gate);
+                gate = null;
+                root.setVisibility(View.VISIBLE);
+                if (!Repo.ready && splash == null) all.addView(splash = splash());
+                if (Repo.ready) onRepoChanged();
+            }
+            if (Repo.ready) notice();
+            return;
+        }
+        if (gate == null) {
+            if (tab >= 0) { // on repart d'un accueil neuf : rien de l'ancien accès ne reste à l'écran
+                screens[tab].onHide();
+                navs[tab].setActivated(false);
+                content.removeAllViews();
+                java.util.Arrays.fill(screens, null);
+                tab = -1;
+                wanted = 0;
+            }
+            if (splash != null) { all.removeView(splash); splash = null; }
+            root.setVisibility(View.GONE);
+            gate = new GateView(this);
+            all.addView(gate, new FrameLayout.LayoutParams(-1, -1));
+            gate.post(() -> { if (gate != null) gate.focus(); });
+        } else gate.refresh();
+    }
+
+    private void notice() {
+        String s = resumed ? Access.notice() : null;
+        if (s != null && !isFinishing()) new AlertDialog.Builder(this).setMessage(s).setPositiveButton("D'accord", null).show();
     }
 
     private View splash() {
@@ -148,14 +189,14 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
 
     @Override
     public void onRepoChanged() {
-        if (!Repo.ready) return;
+        if (!Repo.ready || gate != null) return;
         if (tab < 0) {
             show(wanted);
             if (App.TV) screens[tab].view.post(() -> { if (tab >= 0) screens[tab].takeFocus(); });
             if (splash != null) {
                 final View s = splash;
                 splash = null;
-                s.animate().alpha(0f).setDuration(250).withEndAction(() -> ((ViewGroup) s.getParent()).removeView(s)).start();
+                s.animate().alpha(0f).setDuration(250).withEndAction(() -> all.removeView(s)).start();
             }
             Channel c = Repo.last();
             if (!autoplayed && Repo.prefs.getBoolean("autoplay", false) && c != null && resumed) {
@@ -163,6 +204,7 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
                 open(l, 0, "Récents", Repo.CAT_REC);
             }
             autoplayed = true;
+            notice();
         } else screens[tab].refresh();
     }
 
@@ -192,13 +234,14 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
     @Override
     protected void onDestroy() {
         Repo.unlisten(this);
+        Access.unlisten(this);
         super.onDestroy();
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (tab >= 0 && screens[tab].back()) return;
+        if (gate == null && tab >= 0 && screens[tab].back()) return;
         if (tab > 0) {
             show(0);
             if (App.TV) screens[0].takeFocus();
@@ -215,6 +258,7 @@ public class MainActivity extends Activity implements Repo.Listener, CardAdapter
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         int k = e.getKeyCode();
+        if (gate != null) return gate.key(e) || super.dispatchKeyEvent(e);
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && tab >= 0 && Ui.wide(this)
                 && (k == android.view.KeyEvent.KEYCODE_DPAD_LEFT || k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
             View f = getCurrentFocus();

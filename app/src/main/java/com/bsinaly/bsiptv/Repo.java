@@ -33,7 +33,7 @@ final class Repo {
     interface Listener { void onRepoChanged(); }
 
     static final String CAT_ALL = "all", CAT_FAV = "fav", CAT_REC = "rec", CAT_AFR = "afr", CAT_FR = "fr",
-            CAT_FILMS = "films", CAT_USER = "user";
+            CAT_FILMS = "films", CAT_USER = "user", BOUQUET = "bq:";
     static final String[] BUFFER = {"Rapide", "Équilibré", "Connexion lente"};
     static final int[] QUALITY = {0, 720, 480, 360};
     static final String[] QUALITY_LABEL = {"Automatique", "720p maximum", "480p (économie)", "360p (très économe)"};
@@ -75,7 +75,17 @@ final class Repo {
         ImageLoader.dir = new File(app.getCacheDir(), "logos");
         ImageLoader.dir.mkdirs();
         ImageLoader.cleanDisk();
-        load();
+        if (Access.ok()) load();
+    }
+
+    /** Plus d'accès : rien ne reste affiché. */
+    static void clear() {
+        all = new ArrayList<>();
+        cats = new ArrayList<>();
+        byId = new HashMap<>();
+        byUrl = new HashMap<>();
+        ready = false;
+        epgAt = 0;
     }
 
     static void listen(Listener l) { if (!LISTENERS.contains(l)) LISTENERS.add(l); }
@@ -94,15 +104,31 @@ final class Repo {
             final ArrayList<Channel> list = new ArrayList<>(6000);
             final HashMap<String, Channel> urls = new HashMap<>(8000);
             final HashMap<String, Channel> same = new HashMap<>(8000);
-            try { parse(app.getAssets().open("afrique.m3u"), false, list, urls, same); } catch (Exception ignored) { }
-            try { parse(app.getAssets().open("verified.m3u"), false, list, urls, same); } catch (Exception ignored) { }
-            File f = sourceFile();
-            if (f.exists() && f.length() > 0) {
-                try { parse(new FileInputStream(f), true, list, urls, same); } catch (Exception ignored) { }
+            final LinkedHashMap<String, String> names = new LinkedHashMap<>();
+            for (Access.Bouquet b : Access.bouquets()) {
+                if (b.builtIn()) {
+                    HashSet<String> only = b.categories.isEmpty() ? null : new HashSet<>(b.categories);
+                    try { parse(app.getAssets().open("afrique.m3u"), null, only, list, urls, same); } catch (Exception ignored) { }
+                    try { parse(app.getAssets().open("verified.m3u"), null, only, list, urls, same); } catch (Exception ignored) { }
+                    continue;
+                }
+                names.put(b.id, b.name);
+                if (b.type.equals("chaine")) {
+                    String one = "#EXTINF:-1 group-title=\"" + b.name.replace('"', ' ') + "\"," + b.name + "\n" + b.url;
+                    try { parse(new java.io.ByteArrayInputStream(one.getBytes("UTF-8")), b.id, null, list, urls, same); } catch (Exception ignored) { }
+                } else if (b.file().exists()) {
+                    try { parse(new FileInputStream(b.file()), b.id, null, list, urls, same); } catch (Exception ignored) { }
+                }
             }
-            final ArrayList<Cat> built = build(list);
+            File f = sourceFile();
+            if (Access.personal() && f.exists() && f.length() > 0) {
+                names.put(CAT_USER, "Ma liste");
+                try { parse(new FileInputStream(f), CAT_USER, null, list, urls, same); } catch (Exception ignored) { }
+            }
+            final ArrayList<Cat> built = build(list, names);
             android.util.Log.i("BSIPTV", "CHARGEMENT " + list.size() + " chaînes en " + (System.currentTimeMillis() - t0) + " ms");
             MAIN.post(() -> {
+                if (!Access.ok()) return;
                 all = list;
                 byUrl = urls;
                 cats = built;
@@ -119,8 +145,10 @@ final class Repo {
         });
     }
 
-    static void parse(InputStream in, boolean user, List<Channel> out, Map<String, Channel> urls, Map<String, Channel> same)
+    /** bouquet : identifiant du bouquet lu, ou null pour les chaînes de l'appli. only : catégories permises, ou null. */
+    static void parse(InputStream in, String bouquet, Set<String> only, List<Channel> out, Map<String, Channel> urls, Map<String, Channel> same)
             throws Exception {
+        final boolean user = bouquet != null;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"), 65536)) {
             String group = null, name = null, id = null, logo = null, ua = null, ref = null, line;
             while ((line = r.readLine()) != null) {
@@ -138,7 +166,9 @@ final class Repo {
                     int comma = comma(t);
                     name = comma >= 0 ? t.substring(comma + 1).trim() : "Chaîne";
                 } else if (!t.startsWith("#")) {
-                    if (!urls.containsKey(t)) {
+                    if (user && urls.containsKey(t)) {
+                        urls.get(t).inBouquets.add(new String[]{bouquet, group == null || group.trim().isEmpty() ? "Autres" : group.trim()});
+                    } else if (!urls.containsKey(t) && allowed(only, group, id)) {
                         ArrayList<String> groups = new ArrayList<>();
                         String country = Africa.fromTvgId(id);
                         if (group != null) {
@@ -154,8 +184,9 @@ final class Repo {
                                 Epg.norm(id), country, user);
                         ch.userAgent = ua;
                         ch.referer = ref;
+                        if (user) ch.inBouquets.add(new String[]{bouquet, group == null || group.trim().isEmpty() ? "Autres" : group.trim()});
                         // Même chaîne, autre lien : un seul affichage, le second sert de secours
-                        String k = ch.normId.isEmpty() ? null : (user ? "u|" : "") + ch.normId + "|" + ch.key;
+                        String k = ch.normId.isEmpty() ? null : (user ? bouquet + "|" : "") + ch.normId + "|" + ch.key;
                         Channel first = k == null ? null : same.get(k);
                         if (first != null) {
                             first.alts.add(ch);
@@ -170,6 +201,14 @@ final class Repo {
                 }
             }
         }
+    }
+
+    private static boolean allowed(Set<String> only, String group, String id) {
+        if (only == null) return true;
+        if (Africa.fromTvgId(id) != null && only.contains("Afrique")) return true;
+        if (group == null || group.trim().isEmpty()) return only.contains("Général");
+        for (String g : group.split(";")) if (only.contains(g.startsWith("AFR:") ? "Afrique" : mapGroup(g))) return true;
+        return false;
     }
 
     /** Virgule qui sépare les attributs du nom (ignore celles entre guillemets). */
@@ -218,20 +257,18 @@ final class Repo {
     private static final String[] ORDER = {"Afrique", "Français", "Films", "Infos", "Sport", "Musique", "Séries",
             "Divertissement", "Enfants", "Documentaires", "Culture", "Comédie", "Religieux", "Général"};
 
-    static ArrayList<Cat> build(List<Channel> list) {
+    static ArrayList<Cat> build(List<Channel> list, Map<String, String> names) {
         LinkedHashMap<String, List<Channel>> map = new LinkedHashMap<>();
-        LinkedHashMap<String, List<Channel>> genres = new LinkedHashMap<>(), countries = new LinkedHashMap<>(), mine = new LinkedHashMap<>();
-        ArrayList<Channel> user = new ArrayList<>();
+        LinkedHashMap<String, List<Channel>> genres = new LinkedHashMap<>(), countries = new LinkedHashMap<>();
+        LinkedHashMap<String, LinkedHashMap<String, List<Channel>>> mine = new LinkedHashMap<>();
+        for (String k : names.keySet()) mine.put(k, new LinkedHashMap<>());
         for (Channel c : list) {
             LinkedHashSet<String> in = new LinkedHashSet<>();
             for (String g : c.groups) in.add(mapGroup(g));
             if (c.country != null) in.add("Afrique");
             if (in.isEmpty()) in.add("Général");
-            if (c.user) {
-                user.add(c);
-                for (String g : c.groups) put(mine, g, c);
-                in.retainAll(java.util.Arrays.asList(ORDER)); // ses groupes propres restent dans « Ma liste »
-            }
+            for (String[] b : c.inBouquets) if (mine.containsKey(b[0])) put(mine.get(b[0]), b[1], c);
+            if (c.user) in.retainAll(java.util.Arrays.asList(ORDER)); // ses groupes propres restent dans son bouquet
             for (String k : in) put(map, k, c);
             if (c.country != null) put(countries, c.country, c);
             if (in.contains("Films")) put(genres, Genres.of(c), c);
@@ -239,9 +276,13 @@ final class Repo {
         ArrayList<Cat> out = new ArrayList<>();
         out.add(new Cat(CAT_FAV, "Favoris", new ArrayList<>()));
         out.add(new Cat(CAT_REC, "Récents", new ArrayList<>()));
-        if (!user.isEmpty()) {
-            Cat u = new Cat(CAT_USER, "Ma liste", user);
-            for (Map.Entry<String, List<Channel>> e : mine.entrySet()) u.subs.add(new Cat("u:" + e.getKey(), e.getKey(), e.getValue()));
+        for (Map.Entry<String, LinkedHashMap<String, List<Channel>>> m : mine.entrySet()) {
+            LinkedHashSet<Channel> every = new LinkedHashSet<>();
+            for (List<Channel> l : m.getValue().values()) every.addAll(l);
+            if (every.isEmpty()) continue;
+            Cat u = new Cat(m.getKey().equals(CAT_USER) ? CAT_USER : BOUQUET + m.getKey(), names.get(m.getKey()), new ArrayList<>(every));
+            if (m.getValue().size() > 1) for (Map.Entry<String, List<Channel>> e : m.getValue().entrySet())
+                u.subs.add(new Cat("u:" + m.getKey() + ":" + e.getKey(), e.getKey(), e.getValue()));
             out.add(u);
         }
         for (String k : ORDER) {
@@ -411,7 +452,7 @@ final class Repo {
             int n = 0;
             if (err == null) {
                 ArrayList<Channel> l = new ArrayList<>();
-                try { parse(new FileInputStream(tmp), true, l, new HashMap<>(), new HashMap<>()); } catch (Exception ignored) { }
+                try { parse(new FileInputStream(tmp), CAT_USER, null, l, new HashMap<>(), new HashMap<>()); } catch (Exception ignored) { }
                 n = l.size();
                 if (n == 0) err = "Ce lien ne contient pas de liste de chaînes.";
             }
@@ -430,7 +471,7 @@ final class Repo {
         }, "source").start();
     }
 
-    private static String download(String url, File out) {
+    static String download(String url, File out) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();

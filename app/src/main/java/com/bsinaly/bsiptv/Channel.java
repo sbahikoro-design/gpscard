@@ -27,6 +27,8 @@ public class Channel {
     /** En-têtes exigés par certains serveurs (#EXTVLCOPT), ou null. */
     public String userAgent;
     public String referer;
+    /** Bouquets de l'administrateur où elle figure : {id du bouquet, groupe}. */
+    public final ArrayList<String[]> inBouquets = new ArrayList<>(0);
     /** Autres liens de la même chaîne, essayés si celui-ci tombe en panne. */
     public final ArrayList<Channel> alts = new ArrayList<>(0);
 

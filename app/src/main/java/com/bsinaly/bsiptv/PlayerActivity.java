@@ -101,6 +101,10 @@ public class PlayerActivity extends Activity {
         @Override
         public void run() {
             progress();
+            if (!Access.ok()) { // accès terminé ou suspendu pendant la lecture
+                finish();
+                return;
+            }
             if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
                 sleepAt = 0;
                 finish();
@@ -124,7 +128,7 @@ public class PlayerActivity extends Activity {
         listTitle = Repo.playingTitle;
         listCat = Repo.playingCat;
         pos = b != null ? b.getInt("position") : getIntent().getIntExtra("position", 0);
-        if (channels.isEmpty()) { // appli relancée par Android : retour propre à l'accueil
+        if (channels.isEmpty() || !Access.ok()) { // appli relancée par Android : retour propre à l'accueil
             finish();
             return;
         }

@@ -61,8 +61,30 @@ sh("settings put secure immersive_mode_confirmations confirmed"); sh("logcat -c"
 subprocess.run(["adb", "logcat", "-c"])
 cat = "LEANBACK_LAUNCHER" if TV else "LAUNCHER"
 START = f"am start -W -a android.intent.action.MAIN -c android.intent.category.{cat} -n {PKG}/.MainActivity"
-print(sh(START))
+import json, urllib.request
+S = "http://localhost:8080"
+srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w")); time.sleep(1.5)
+JETON = urllib.request.urlopen(S + "/_jeton").read().decode()
+def admin(f, *a):
+    r = json.loads(urllib.request.urlopen(urllib.request.Request(S + "/_appel?f=" + f, data=json.dumps([JETON, *a]).encode())).read())
+    assert "e" not in r, r
+    return r["r"]
+admin("enregistrerBouquet", {"nom": "Bouquet VIP", "type": "m3u", "url": "http://10.0.2.2:8080/liste.m3u"})
+IDS = [b["id"] for b in admin("tout")["bouquets"]]
+CODE = admin("creerCodes", {"client": "Essai", "duree": 5, "unite": "jour", "appareilsMax": 1, "bouquets": IDS, "quantite": 1})[0]
+def chiffres(c):
+    for x in c: sh(f"input keyevent KEYCODE_{x}")
+def ecran_code(): return find("Entre ton code") is not None
+print(sh(START)); time.sleep(6)
 size = re.search(r"(\d+)x(\d+)", sh("wm size")); W, H = int(size[1]), int(size[2])
+shot("code", 2)
+assert ecran_code(), "l'écran de code devrait s'afficher"
+tap("Adresse du serveur"); time.sleep(2); sh("input text http://10.0.2.2:8080/exec"); time.sleep(1); shot("serveur", 0)
+tap("Enregistrer") or tap("ENREGISTRER"); time.sleep(1)
+chiffres("1234567890"); shot("mauvais_code", 5)
+for _ in range(10): sh("input keyevent KEYCODE_DEL")
+chiffres(CODE); time.sleep(3); shot("bon_code", 5)
+assert not ecran_code(), "le bon code devrait ouvrir l'appli"
 def mem(where):
     x = sh(f"dumpsys meminfo {PKG}")
     print("mémoire", where, "|", " ; ".join(" ".join(l.split()) for l in x.splitlines() if re.search(r"^ +(Java Heap|Native Heap|Graphics|Private Other|TOTAL PSS|TOTAL):", l)), flush=True)
@@ -118,6 +140,14 @@ else:
     shot("fin_zapping"); key("BACK"); front(); mem("retour accueil")
     sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); shot("paysage", 4)
     sh("settings put system user_rotation 0"); time.sleep(3)
+# L'administrateur coupe, rend et limite l'accès
+sh(f"am force-stop {PKG}"); admin("agir", CODE, "suspendre"); front(); time.sleep(9); shot("suspendu", 0)
+assert ecran_code(), "un accès suspendu doit fermer l'appli"
+admin("agir", CODE, "reactiver"); tap("Ouvrir BSIPTV"); time.sleep(8); assert not ecran_code(), "un accès rendu doit rouvrir l'appli"
+b = admin("tout")["bouquets"]; b[0]["categories"] = ["Sport"]; admin("enregistrerBouquet", {**b[0], "categories": ["Sport"]})
+sh(f"am force-stop {PKG}"); front(); time.sleep(10); shot("sport_seulement", 0)
+admin("enregistrerBouquet", {**b[0], "categories": []}); sh(f"am force-stop {PKG}"); front(); time.sleep(8)
+print("ACCÈS PAR CODE OK")
 print("Résultats de lecture :"); [print("  ", r) for r in results()]
 if crashed(): sys.exit(1)
 print("Actions au hasard…", flush=True)
@@ -137,4 +167,4 @@ for seed in (11, 22, 33):
     shot(f"serie{seed}", 0)
 sh(START); shot("apres_hasard", 3)
 mem("après hasard")
-print("AUCUN PLANTAGE")
+srv.kill(); print("AUCUN PLANTAGE")

@@ -1,0 +1,2 @@
+# Adresse du serveur d'accès BSIPTV (application web Apps Script), seule sur sa ligne.
+# Toutes les applis installées la lisent ici : la changer ne demande pas de nouvel APK.

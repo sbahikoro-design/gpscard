@@ -14,7 +14,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 
 public class App extends Application {
-    static final String VERSION = "15.0";
+    static final String VERSION = "16.0";
     static Typeface MEDIUM, BOLD;
     static boolean TV;
 
@@ -36,6 +36,7 @@ public class App extends Application {
                 || !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
                 && !pm.hasSystemFeature("android.hardware.faketouch");
         installCrashLog();
+        Access.init(this);
         Repo.init(this);
     }
 

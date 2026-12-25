@@ -1,7 +1,7 @@
 name: Compiler BSIPTV
 on:
   push:
-    branches: [bsiptv]
+    branches: [bsiptv, bsiptv-v16]
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Règles d'accès du serveur
+        run: node tools/test_admin.js
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
@@ -72,11 +74,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apk }
-      - run: cp app-release.apk BSIPTV_v15.apk
+      - run: cp app-release.apk BSIPTV_v16.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: bsiptv-v15.0.${{ github.run_number }}
-          name: BSIPTV v15.0 (build ${{ github.run_number }})
+          tag_name: bsiptv-v16.0.${{ github.run_number }}
+          name: BSIPTV v16.0 (build ${{ github.run_number }})
           target_commitish: bsiptv
-          files: BSIPTV_v15.apk
+          files: BSIPTV_v16.apk
           body_path: stream_check.txt

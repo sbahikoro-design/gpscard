@@ -83,10 +83,23 @@ final class SettingsScreen extends Screen {
                     Repo.prefs.edit().putBoolean("hideDown", !Repo.prefs.getBoolean("hideDown", false)).apply();
                     a.onRepoChanged();
                 });
+        title("Mon accès");
+        final String c = Access.code();
+        item(R.drawable.ic_key, c.length() == 10 ? "Code " + c.substring(0, 3) + " " + c.substring(3, 6) + " " + c.substring(6) : "Code", Access.remaining(), null, () -> {
+            a.toast("Vérification…");
+            Access.check((ok, t) -> {
+                view.setTag(null);
+                if (Repo.ready) refresh();
+                a.toast(ok ? (t.isEmpty() ? Access.remaining() : t) : t);
+            });
+        });
+        item(R.drawable.ic_swap, "Entrer un autre code", "", null, () -> confirm("Fermer cet accès et entrer un autre code ?", "Continuer", Access::forget));
+        if (Access.personal()) {
         title("Tes propres chaînes");
         item(R.drawable.ic_link, "Ajouter un lien M3U", "Elles apparaissent dans « Ma liste »", null, this::askM3u);
         item(R.drawable.ic_key, "Ajouter un compte Xtream", "Serveur, identifiant et mot de passe de ton abonnement", null, this::askXtream);
         if (Repo.sourceFile().exists()) item(R.drawable.ic_trash, "Retirer ma liste", "", null, () -> confirm("Retirer ta liste ?", "Retirer", Repo::resetSource));
+        }
         title("Entretien");
         item(R.drawable.ic_refresh, "Actualiser le guide des programmes", "", null, () -> {
             a.toast("Mise à jour du guide…");
@@ -99,8 +112,8 @@ final class SettingsScreen extends Screen {
 
     @Override
     void refresh() {
-        boolean has = Repo.sourceFile().exists();
-        if (view.getTag() != null && (Boolean) view.getTag() == has) return;
+        String has = Repo.sourceFile().exists() + "|" + Access.personal() + Access.code() + Access.remaining();
+        if (has.equals(view.getTag())) return;
         view.setTag(has);
         boolean f = box.hasFocus();
         box.removeAllViews();

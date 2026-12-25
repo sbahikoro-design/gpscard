@@ -83,7 +83,10 @@ final class HomeScreen extends Screen {
     void refresh() {
         ArrayList<Row> out = new ArrayList<>();
         boolean same = true;
-        for (Object[] def : ROWS) {
+        ArrayList<Object[]> defs = new ArrayList<>(java.util.Arrays.asList(ROWS));
+        int at = 2; // les bouquets ouverts par le code, juste après les favoris
+        for (Cat c : Repo.cats) if (c.id.startsWith(Repo.BOUQUET)) defs.add(at++, new Object[]{c.id, c.title});
+        for (Object[] def : defs) {
             final Cat k = Repo.byId.get(def[0]);
             if (k == null || k.list.isEmpty()) continue;
             Row r = null;

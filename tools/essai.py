@@ -154,6 +154,15 @@ admin("agir", CODE, "reactiver"); tap("Ouvrir BSIPTV"); time.sleep(8); assert no
 b = admin("tout")["bouquets"]; b[0]["categories"] = ["Sport"]; admin("enregistrerBouquet", {**b[0], "categories": ["Sport"]})
 sh(f"am force-stop {PKG}"); front(); time.sleep(10); shot("sport_seulement", 0)
 admin("enregistrerBouquet", {**b[0], "categories": []}); sh(f"am force-stop {PKG}"); front(); time.sleep(8)
+urllib.request.urlopen(f"{S}/_fin?code={CODE}&s=80"); fin = time.time() + 80
+def lecteur(): return "PlayerActivity" in sh("dumpsys activity activities | grep -i resumedActivity")
+sh(f"am force-stop {PKG}"); front(); time.sleep(8)
+if TV: key("DPAD_CENTER")
+else: tap("Regarder")
+time.sleep(5); assert lecteur() and time.time() < fin - 5, "la chaîne devrait être en lecture avant la fin de l'accès"
+time.sleep(max(0, fin - time.time()) + 6); shot("duree_finie", 0)
+assert not lecteur() and ecran_code(), "la lecture doit s'arrêter à la fin de la durée"
+admin("agir", CODE, "prolonger", 2, "jour"); tap("Ouvrir BSIPTV"); time.sleep(8); assert not ecran_code(), "un accès prolongé doit rouvrir l'appli"
 print("ACCÈS PAR CODE OK")
 print("Résultats de lecture :"); [print("  ", r) for r in results()]
 if crashed(): sys.exit(1)

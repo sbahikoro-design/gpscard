@@ -52,6 +52,10 @@ if (require.main === module) {
       }
       if (u.pathname === '/liste.m3u') return env(fs.readFileSync(path.join(base, 'tools/liste_essai.m3u'), 'utf8'), 'text/plain');
       if (u.pathname === '/_appel') { let b = ''; q.on('data', d => b += d); q.on('end', () => { try { env(JSON.stringify({ r: s.appel(P.f, ...JSON.parse(b || '[]')) })); } catch (e) { env(JSON.stringify({ e: e.message })); } }); return; }
+      if (u.pathname === '/_fin') { // le code finit dans s secondes
+        s.ctx.classeurEnMemoire = null; const c = s.ctx.trouver_('Codes', 'code', P.code);
+        s.ctx.modifier_('Codes', c._l, { expireLe: Date.now() + P.s * 1000 }); return env('{}');
+      }
       if (u.pathname === '/_jeton') return env(j, 'text/plain');
       r.writeHead(404); r.end();
     } catch (e) { r.writeHead(500); r.end(String(e.stack)); }

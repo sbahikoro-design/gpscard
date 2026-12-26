@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BS IPTV GES</string>
+    <color name="bg">#070B16</color>
+    <color name="accent">#FF8A1F</color>
+    <color name="icone_fond">#0A1330</color>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">#111A2E</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+</resources>

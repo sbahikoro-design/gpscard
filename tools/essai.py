@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Essai de BS IPTV GES sur téléphone virtuel : connexion, création d'un code, WhatsApp, retour, coupure d'Internet, vraie page Google."""
+import atexit, json, os, re, subprocess, sys, time, urllib.request
+PKG = "com.bsinaly.bsiptvges"; KIND = sys.argv[1]; n = 0
+os.makedirs("captures", exist_ok=True)
+def sh(c, t=90):
+    try: return subprocess.run(["adb", "shell", c], capture_output=True, timeout=t).stdout.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired: print("  (délai dépassé)", c); return ""
+def shot(nom, w=1):
+    global n; n += 1; time.sleep(w)
+    with open(f"captures/{n:02}_{nom}.png", "wb") as o: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=o, timeout=60)
+    print("capture", n, nom, flush=True)
+def vue(): sh("uiautomator dump /sdcard/u.xml"); return sh("cat /sdcard/u.xml").replace("&apos;", "'").replace("&#39;", "'")
+def find(t, last=False, attente=1):
+    for i in range(attente):
+        h = []
+        for m in re.finditer(r"<node [^>]*>", vue()):
+            tx = re.findall(r'(?:text|content-desc)="([^"]*)"', m[0])
+            if any(t == x.strip() if not t.endswith("…") else x.startswith(t[:-1]) for x in tx):
+                b = list(map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', m[0]).groups()))
+                if b[2] > b[0] and b[3] > b[1]: h.append(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
+        if h: return h[-1 if last else 0]
+        time.sleep(1)
+    return None
+def tap(t, last=False, attente=8):
+    p = find(t, last, attente); assert p, "introuvable : " + t
+    sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.2)
+def devant(): return PKG in sh("dumpsys activity activities | grep -iE 'mResumedActivity|topResumedActivity'")
+def retour(): sh("input keyevent BACK"); time.sleep(1.2)
+def arret(): sh(f"am force-stop {PKG}"); time.sleep(1)
+def ouvre(x=""): print(sh(f"am start -W -n {PKG}/.MainActivity {x}").strip().splitlines()[-2:])
+def plante(): 
+    l = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True).stdout.decode("utf-8", "replace")
+    if PKG in l: print("===== PLANTAGE =====\n" + l[-4000:]); shot("plantage"); sys.exit(1)
+
+srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w"), stderr=subprocess.STDOUT); atexit.register(srv.kill)
+for _ in range(60):
+    try: JETON = urllib.request.urlopen("http://localhost:8080/_jeton").read().decode(); break
+    except OSError: time.sleep(.5)
+def admin(f, *a):
+    r = json.loads(urllib.request.urlopen(urllib.request.Request("http://localhost:8080/_appel?f=" + f, data=json.dumps([JETON, *a]).encode())).read()); assert "e" not in r, r; return r["r"]
+subprocess.run(["adb", "install", "-r", "app-release.apk"], check=True)
+sh("settings put global hide_error_dialogs 1"); sh("settings put secure immersive_mode_confirmations confirmed"); sh("am force-stop com.google.android.apps.nexuslauncher"); sh("logcat -c")
+print("WebView :", sh("dumpsys webviewupdate | grep -i 'current webview'").strip())
+
+if KIND == "ancien": # composant web trop vieux : un message clair, pas une page blanche
+    ouvre("--es essai http://10.0.2.2:8080/exec"); shot("ancien", 5); assert find("Mise à jour nécessaire", attente=5), "le message de mise à jour doit s'afficher"
+    plante(); print("AUCUN PLANTAGE"); sys.exit()
+
+# 1. La vraie page Google, appli neuve, sans se connecter
+ouvre(); shot("ouverture", 0)
+assert find("Entre ton mot de passe d'administrateur.", attente=40), "la vraie page doit s'ouvrir"
+shot("vraie_page"); print("VRAIE PAGE GOOGLE OK"); arret()
+
+# 2. Tout le reste sur la copie du serveur
+ouvre("--es essai http://10.0.2.2:8080/exec"); assert find("Mot de passe", attente=20) or find("Entrer", attente=5); shot("connexion")
+p = find("Entrer"); d = int(sh("wm density").split()[-1]) / 160
+sh(f"input tap {p[0]} {int(p[1] - 62 * d)}"); time.sleep(1.5); sh("input text essai-essai"); shot("clavier"); sh("input keyevent ENTER")
+assert find("Codes d'accès", attente=15), "la connexion doit ouvrir les codes"; shot("codes")
+tap("Créer"); shot("nouveau"); retour(); assert find("Codes d'accès", attente=5) and devant(), "retour doit fermer la fiche"
+tap("Créer"); tap("Nom du client"); sh("input text Awa"); retour(); time.sleep(1); shot("rempli", 0)
+c = admin("creerCodes", {"client": "Awa Kone", "telephone": "0701020304", "duree": 1, "unite": "mois", "appareilsMax": 1, "bouquets": [admin("tout")["bouquets"][0]["id"]], "quantite": 1})[0]
+retour() if not find("Codes d'accès") else None
+assert devant(), "l'appli ne doit pas se fermer"
+arret(); ouvre(); assert find("Codes d'accès", attente=20), "la connexion doit être gardée"; print("CONNEXION GARDÉE OK"); shot("reouverture")
+tap("Awa Kone…") if find("Awa Kone…") else tap(f"{c[:3]} {c[3:6]} {c[6:]}…"); shot("fiche")
+tap("Copier"); shot("copie", 0)
+tap("Envoyer par WhatsApp"); time.sleep(4); shot("whatsapp", 0); assert not devant(), "WhatsApp doit s'ouvrir dans une autre appli"; print("WHATSAPP OK")
+sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2); assert find("Envoyer par WhatsApp", attente=5), "on doit retrouver la fiche"
+retour(); assert not find("Envoyer par WhatsApp"), "retour doit fermer la fiche"
+for o in ("Bouquets", "Journal", "Réglages"): tap(o, last=True); shot(o.lower())
+retour(); assert find("Codes d'accès", attente=5), "retour doit ramener aux codes"; print("RETOUR OK")
+sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); shot("paysage", 4); assert find("Codes d'accès", attente=5); sh("settings put system user_rotation 0"); time.sleep(3)
+
+# 3. Sans Internet, puis avec
+arret(); srv.kill(); srv.wait(); ouvre(); assert find("Pas de connexion", attente=20), "la panne doit être expliquée"; shot("hors_ligne")
+srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w"), stderr=subprocess.STDOUT); atexit.register(srv.kill); time.sleep(3)
+tap("Réessayer"); assert find("Entrer", attente=20), "l'appli doit repartir (nouvelle session demandée)"; shot("repartie"); print("PANNE OK")
+retour(); retour(); time.sleep(1); assert not devant(), "deux retours doivent quitter"
+arret(); ouvre(); time.sleep(6); print(sh(f"monkey -p {PKG} -s 7 --throttle 120 --pct-syskeys 0 --pct-appswitch 5 700", 300).strip().splitlines()[-1:])
+plante(); print("AUCUN PLANTAGE")

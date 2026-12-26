@@ -88,6 +88,13 @@ for _ in range(6): # Android peut poser un message à lui par-dessus au démarra
 else: raise SystemExit("l'écran de code devrait s'afficher")
 if TV: key("DPAD_CENTER", "DPAD_UP", "DPAD_CENTER", "DPAD_LEFT", "DPAD_CENTER", gap=1); shot("telecommande", 0); assert find("Code : 521"), "le pavé doit marcher à la télécommande"; key("DEL", "DEL", "DEL")
 assert find("Adresse du serveur") is None, "aucune adresse ne doit être demandée"
+if KIND == "telephone": # appli neuve, rien de réglé : elle doit trouver le vrai serveur toute seule
+    chiffres("0000000000")
+    for _ in range(12):
+        time.sleep(3)
+        if find("Ce code n'existe pas. Vérifie les chiffres.") or find("Ce code n&apos;existe pas. Vérifie les chiffres."): print("VRAI SERVEUR JOINT SANS RÉGLAGE OK"); break
+    else: shot("vrai_serveur", 0); print("VRAI SERVEUR NON JOINT")
+    shot("vrai_serveur_fin", 0)
 sh(f"am force-stop {PKG}"); print(sh(START + " --es annuaire http://10.0.2.2:8080/serveur.txt")); time.sleep(4)
 chiffres("1234567890"); shot("mauvais_code", 5)
 chiffres(CODE); time.sleep(3); shot("bon_code", 5)

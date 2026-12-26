@@ -50,6 +50,7 @@ if (require.main === module) {
         }
         return env(s.ctx.doGet({ parameter: {} }).t, 'text/html');
       }
+      if (u.pathname === '/serveur.txt') return env('# essai\nhttp://' + q.headers.host + '/exec\n', 'text/plain');
       if (u.pathname === '/liste.m3u') return env(fs.readFileSync(path.join(base, 'tools/liste_essai.m3u'), 'utf8'), 'text/plain');
       if (u.pathname === '/_appel') { let b = ''; q.on('data', d => b += d); q.on('end', () => { try { env(JSON.stringify({ r: s.appel(P.f, ...JSON.parse(b || '[]')) })); } catch (e) { env(JSON.stringify({ e: e.message })); } }); return; }
       if (u.pathname === '/_fin') { // le code finit dans s secondes

@@ -31,11 +31,15 @@ Ouvre cette adresse dans ton navigateur. La première personne qui l'ouvre chois
 
 Mot de passe oublié : dans Apps Script, exécute `reinitialiserMotDePasse`, puis rouvre la page.
 
-## 5. Relier l'appli
+## 5. Relier l'appli (une seule fois)
 
-Sur l'écran de code de BSIPTV : **Adresse du serveur**, colle l'adresse, **Enregistrer**.
+Dans la page d'administration, ouvre **Réglages**, puis **Liaison avec l'appli**. Si l'appli n'est pas encore reliée :
 
-Pour que tes utilisateurs n'aient rien à taper, l'adresse peut être inscrite dans le fichier `serveur.txt` du dépôt GitHub (branche `bsiptv`). Toutes les applis la lisent là.
+1. **Copier l'adresse**.
+2. **Relier l'appli** ouvre le fichier `serveur.txt` sur GitHub. Colle l'adresse seule sur la dernière ligne, puis **Commit changes**.
+3. Attends 5 minutes et rouvre Réglages : la page doit dire « L'appli est reliée ».
+
+Toutes les applis installées trouvent alors le serveur seules. Tes utilisateurs ne tapent que leur code et ne voient jamais tes liens.
 
 ## Au quotidien
 

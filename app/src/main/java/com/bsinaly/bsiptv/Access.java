@@ -32,6 +32,7 @@ final class Access {
 
     /** L'adresse du serveur peut être changée ici sans refaire l'appli. */
     private static final String SERVER_FILE = "https://raw.githubusercontent.com/sbahikoro-design/gpscard/bsiptv/serveur.txt";
+    private static final String SERVER_COPY = "https://cdn.jsdelivr.net/gh/sbahikoro-design/gpscard@bsiptv/serveur.txt";
     private static final long CHECK_EVERY = 30 * 60000L, RELOAD_EVERY = 12 * 3600000L;
 
     interface Listener { void onAccessChanged(); }
@@ -177,28 +178,40 @@ final class Access {
 
     // ---------- Serveur ----------
 
-    static String server() { return p.getString("serveur", ""); }
-
-    static void setServer(String s) {
-        s = s.trim();
-        if (!s.isEmpty() && !s.startsWith("http")) s = "https://" + s;
-        p.edit().putString("serveur", s).apply();
+    /** Banc d'essai seulement : ces adresses n'existent que dans un téléphone virtuel. */
+    static void testDirectory(String u) {
+        if (u != null && u.startsWith("http://10.0.2.2:")) p.edit().putString("annuaire", u).apply();
     }
 
+    private static String address(String text) {
+        for (String l : text.split("\n")) if (l.trim().startsWith("http")) return l.trim();
+        return "";
+    }
+
+    /** L'appli trouve seule le serveur de l'administrateur : personne n'a d'adresse à taper. */
     private static String findServer() {
-        String own = server();
-        if (!own.isEmpty()) return own;
-        try {
-            for (String l : get(SERVER_FILE).split("\n")) {
-                l = l.trim();
-                if (l.startsWith("http")) {
+        String test = p.getString("annuaire", "");
+        String known = p.getString("serveurAuto", "");
+        String[] places = {test.isEmpty() ? SERVER_FILE : test, SERVER_COPY};
+        for (int i = 0; i < places.length; i++) {
+            if (i > 0 && !known.isEmpty()) return known; // la dernière adresse connue avant la copie de secours
+            try {
+                String l = address(get(places[i]));
+                if (!l.isEmpty()) {
                     p.edit().putString("serveurAuto", l).apply();
                     return l;
                 }
+            } catch (Exception ignored) {
             }
+        }
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(app.getAssets().open("serveur.txt"), "UTF-8"))) {
+            StringBuilder sb = new StringBuilder();
+            for (String l; (l = r.readLine()) != null; ) sb.append(l).append('\n');
+            String l = address(sb.toString());
+            if (!l.isEmpty()) return l;
         } catch (Exception ignored) {
         }
-        return p.getString("serveurAuto", "");
+        return p.getString("serveur", ""); // adresse tapée dans une version d'avant la 16.2
     }
 
     /** Identifiant de cet appareil : l'adresse MAC n'est plus lisible depuis Android 6, l'identifiant Android la remplace. */
@@ -230,8 +243,8 @@ final class Access {
     private static void refuseCopy() {
         String was = p.getString("appareil", ""), is = hardware();
         if (was.isEmpty() || is.isEmpty() || was.equals(is)) return;
-        String srv = server(), auto = p.getString("serveurAuto", "");
-        p.edit().clear().putString("serveur", srv).putString("serveurAuto", auto).putString("appareil", is)
+        String srv = p.getString("serveur", ""), auto = p.getString("serveurAuto", ""), test = p.getString("annuaire", "");
+        p.edit().clear().putString("serveur", srv).putString("serveurAuto", auto).putString("annuaire", test).putString("appareil", is)
                 .putString("reason", "Cet accès appartient à un autre appareil.").apply();
     }
 
@@ -270,11 +283,11 @@ final class Access {
             String text;
             try {
                 String srv = findServer();
-                if (srv.isEmpty()) text = "L'adresse du serveur n'est pas encore réglée. Touche « Adresse du serveur ».";
+                if (srv.isEmpty()) text = "Le service n'est pas joignable. Vérifie Internet, puis réessaie.";
                 else {
                     String body = get(srv + (srv.contains("?") ? "&" : "?") + "api=acces&code=" + c + "&appareil=" + device()
                             + "&version=" + App.VERSION + "&modele=" + URLEncoder.encode(Build.MANUFACTURER + " " + Build.MODEL, "UTF-8")).trim();
-                    if (!body.startsWith("{")) text = "Cette adresse ne répond pas comme un serveur BSIPTV. Vérifie-la, et que le déploiement est ouvert à tout le monde.";
+                    if (!body.startsWith("{")) text = "Le service est momentanément indisponible. Réessaie dans quelques minutes.";
                     else {
                         JSONObject j = new JSONObject(body);
                         good = j.optBoolean("ok");
@@ -282,7 +295,7 @@ final class Access {
                     }
                 }
             } catch (Throwable t) {
-                text = "Serveur injoignable. Vérifie Internet, puis réessaie.";
+                text = "Le service n'est pas joignable. Vérifie Internet, puis réessaie.";
             }
             final boolean g = good;
             final String s = text;

@@ -87,8 +87,8 @@ for _ in range(6): # Android peut poser un message à lui par-dessus au démarra
     tap("Wait"); sh("am force-stop com.google.android.apps.nexuslauncher"); time.sleep(6); sh(START)
 else: raise SystemExit("l'écran de code devrait s'afficher")
 if TV: key("DPAD_CENTER", "DPAD_UP", "DPAD_CENTER", "DPAD_LEFT", "DPAD_CENTER", gap=1); shot("telecommande", 0); assert find("Code : 521"), "le pavé doit marcher à la télécommande"; key("DEL", "DEL", "DEL")
-tap("Adresse du serveur"); time.sleep(2); sh("input text http://10.0.2.2:8080/exec"); time.sleep(1); shot("serveur", 0)
-tap("Enregistrer") or tap("ENREGISTRER"); time.sleep(1)
+assert find("Adresse du serveur") is None, "aucune adresse ne doit être demandée"
+sh(f"am force-stop {PKG}"); print(sh(START + " --es annuaire http://10.0.2.2:8080/serveur.txt")); time.sleep(4)
 chiffres("1234567890"); shot("mauvais_code", 5)
 chiffres(CODE); time.sleep(3); shot("bon_code", 5)
 assert not ecran_code(), "le bon code devrait ouvrir l'appli"

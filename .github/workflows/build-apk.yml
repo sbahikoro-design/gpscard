@@ -2,6 +2,7 @@ name: Compiler BSIPTV
 on:
   push:
     branches: [bsiptv, bsiptv-v16]
+    paths-ignore: [serveur.txt, 'admin/*.md'] # changer l'adresse ne refait pas l'APK
   workflow_dispatch:
 permissions:
   contents: write
@@ -23,6 +24,7 @@ jobs:
           python3 tools/check_streams.py app/src/main/assets/afrique.m3u
       - name: Compilation de l'APK
         run: |
+          cp serveur.txt app/src/main/assets/serveur.txt
           gradle assembleRelease --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk app-release.apk
           touch stream_check.txt
@@ -74,11 +76,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apk }
-      - run: cp app-release.apk BSIPTV_v16_1.apk
+      - run: cp app-release.apk BSIPTV_v16_2.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: bsiptv-v16.1.${{ github.run_number }}
-          name: BSIPTV v16.1 (build ${{ github.run_number }})
+          tag_name: bsiptv-v16.2.${{ github.run_number }}
+          name: BSIPTV v16.2 (build ${{ github.run_number }})
           target_commitish: bsiptv
-          files: BSIPTV_v16_1.apk
+          files: BSIPTV_v16_2.apk
           body_path: stream_check.txt

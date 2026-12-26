@@ -16,6 +16,11 @@ k('jamais deux appareils, même si on le demande', () => {
   const q = A('creerCodes', t, { ...base, appareilsMax: 5 })[0]; assert(acces(q, 'premier-1').ok); assert.equal(acces(q, 'second-22').erreur, 'appareils'); assert.equal(acces(q, 'troisieme-3').erreur, 'appareils'); assert(acces(q, 'premier-1').ok);
   A('modifierCode', t, q, { ...base, appareilsMax: 9 }); assert.equal(acces(q, 'second-22').erreur, 'appareils'); assert.equal(A('tout', t).codes.filter(x => x.code === q)[0].appareils.length, 1);
 });
+k('liaison avec l\'appli', () => {
+  const f = 'https://raw.githubusercontent.com/sbahikoro-design/gpscard/bsiptv/serveur.txt', e = () => A('liaison', t).etat;
+  assert.equal(e(), 'inconnu'); s.fetchs[f] = [200, '# rien\n']; assert.equal(e(), 'vide'); s.fetchs[f] = [200, '# x\nhttps://autre/exec']; assert.equal(e(), 'autre');
+  s.fetchs[f] = [200, '# x\nhttps://script.google.com/macros/s/EXEMPLE/exec\n']; assert.equal(e(), 'ok');
+});
 k('suspension et réactivation', () => { A('agir', t, c, 'suspendre'); assert.equal(acces(c, 'appareil-B').erreur, 'suspendu'); A('agir', t, c, 'reactiver'); assert(acces(c, 'appareil-B').ok); });
 k('expiration puis prolongation', () => { s.avancer(29 * J + 1000); t = A('connexion', 'motdepasse1'); assert.equal(acces(c, 'appareil-B').erreur, 'expire'); A('agir', t, c, 'prolonger', 2, 'heure'); const r = acces(c, 'appareil-B'); assert(r.ok); assert(Math.abs(r.expire - r.maintenant - 7200000) < 2000); });
 k('mois, illimité', () => { const m = A('creerCodes', t, { ...base, duree: 1, unite: 'mois' })[0], r = acces(m); const d = (r.expire - r.maintenant) / J; assert(d >= 28 && d <= 31); assert.equal(new Date(s.ctx.ajoute_(Date.UTC(2027, 0, 31, 12), 1, 'mois')).getUTCDate(), 28); const i = A('creerCodes', t, { ...base, unite: 'illimite', duree: '' })[0]; assert.equal(acces(i).expire, 0); });

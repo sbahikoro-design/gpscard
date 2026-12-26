@@ -1,14 +1,11 @@
 package com.bsinaly.bsiptv;
 
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -59,7 +56,6 @@ final class GateView extends ScrollView {
         info.setPadding(0, Ui.dp(a, small ? 2 : 8), 0, Ui.dp(a, small ? 6 : 12));
         left.addView(info, new LinearLayout.LayoutParams(-1, -2));
         final LinearLayout links = box(LinearLayout.HORIZONTAL);
-        links.addView(chip("Adresse du serveur", this::askServer));
         if (!App.TV) links.addView(chip("Coller", this::paste));
 
         LinearLayout right = box(LinearLayout.VERTICAL);
@@ -234,28 +230,5 @@ final class GateView extends ScrollView {
         digits = x.group(1) + x.group(2) + x.group(3);
         update();
         send();
-    }
-
-    void askServer() {
-        final EditText e = new EditText(a);
-        e.setHint("https://script.google.com/macros/s/…/exec");
-        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        e.setSingleLine(true);
-        e.setText(Access.server());
-        e.setSelectAllOnFocus(true);
-        FrameLayout f = new FrameLayout(a);
-        f.setPadding(Ui.dp(a, 22), Ui.dp(a, 10), Ui.dp(a, 22), 0);
-        f.addView(e);
-        AlertDialog box = new AlertDialog.Builder(a).setTitle("Adresse du serveur")
-                .setMessage("Donnée par l'administrateur. Laisse vide pour l'adresse habituelle.").setView(f)
-                .setPositiveButton("Enregistrer", (d, i) -> {
-                    Access.setServer(e.getText().toString());
-                    say("Adresse enregistrée. Entre ton code.", false);
-                }).setNegativeButton("Annuler", null).show();
-        box.setOnDismissListener(d -> postDelayed(() -> { // sur la télé, le clavier resterait devant le pavé
-            android.view.inputmethod.InputMethodManager m = (android.view.inputmethod.InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (m != null) m.hideSoftInputFromWindow(getWindowToken(), 0);
-            focus();
-        }, 150));
     }
 }

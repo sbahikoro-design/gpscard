@@ -280,6 +280,18 @@ function supprimerBouquet(jeton, id) {
   });
 }
 
+/** L'appli lit l'adresse de cette page dans ce fichier : est-ce la bonne ? */
+function liaison(jeton) {
+  garde_(jeton);
+  var moi = ScriptApp.getService().getUrl() || '', lu = '';
+  try {
+    var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/sbahikoro-design/gpscard/bsiptv/serveur.txt', { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return { etat: 'inconnu' };
+    r.getContentText().split('\n').forEach(function (l) { if (!lu && /^http/.test(l.trim())) lu = l.trim(); });
+  } catch (e) { return { etat: 'inconnu' }; }
+  return { etat: lu && lu === moi ? 'ok' : lu ? 'autre' : 'vide' };
+}
+
 /** Ouvre le lien depuis Google et compte les chaînes. */
 function testerBouquet(jeton, b) {
   garde_(jeton);

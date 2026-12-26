@@ -1,6 +1,10 @@
 # BSIPTV
 Lecteur de chaînes TV en direct (IPTV) pour téléphone et Android TV — 5 736 chaînes gratuites, plus les bouquets M3U / Xtream ouverts par code.
 
+## v16.2
+- **Rien que le code à taper** : l'appli trouve seule le serveur de l'administrateur (`serveur.txt`, une copie de secours, puis la dernière adresse connue). Aucune adresse ni aucun lien n'est demandé ou montré à l'utilisateur.
+- Administration : l'onglet Réglages dit si l'appli est bien reliée.
+
 ## v16.1
 - **Un code = un appareil**, sans exception : le premier qui l'active en devient le seul propriétaire. L'accès ne suit ni une sauvegarde Android ni une copie des données ; seul l'administrateur peut détacher un code.
 

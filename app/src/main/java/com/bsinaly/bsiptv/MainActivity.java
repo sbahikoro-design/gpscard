@@ -41,6 +41,7 @@ public class MainActivity extends Activity implements Repo.Listener, Access.List
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(null); // l'écran est reconstruit depuis Repo, rien à restaurer
+        Access.testDirectory(getIntent().getStringExtra("annuaire"));
         if (b == null && !isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())) {
             finish(); // appli déjà ouverte derrière (souvent une chaîne en lecture) : on y revient, sans empiler
             return;

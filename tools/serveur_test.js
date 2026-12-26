@@ -40,7 +40,7 @@ module.exports = creer;
 if (require.main === module) {
   const s = creer(), port = +process.argv[2] || 8080, j = s.appel('connexion', 'essai-essai');
   const base = path.join(__dirname, '..');
-  http.createServer((q, r) => {
+  const reponse = (q, r) => {
     const u = new URL(q.url, 'http://x'), P = Object.fromEntries(u.searchParams), env = (t, x = 'application/json') => { r.writeHead(200, { 'Content-Type': x + '; charset=utf-8' }); r.end(t); };
     try {
       if (u.pathname === '/exec') {
@@ -65,5 +65,6 @@ if (require.main === module) {
       if (u.pathname === '/_jeton') return env(j, 'text/plain');
       r.writeHead(404); r.end();
     } catch (e) { r.writeHead(500); r.end(String(e.stack)); }
-  }).listen(port, () => console.log('serveur ' + port));
+  };
+  [port, port + 1].forEach(p => http.createServer(reponse).listen(p, () => console.log('serveur ' + p)));
 }

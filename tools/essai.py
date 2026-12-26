@@ -33,6 +33,13 @@ def plante():
     l = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True).stdout.decode("utf-8", "replace")
     if PKG in l: print("===== PLANTAGE =====\n" + l[-4000:]); shot("plantage"); sys.exit(1)
 
+def bilan(t, v, tb):
+    import traceback; traceback.print_exception(t, v, tb); shot("echec", 0)
+    l = subprocess.run(["adb", "logcat", "-d", "-b", "main,system,crash,events"], capture_output=True).stdout.decode("utf-8", "replace").splitlines()
+    k = [x for x in l if re.search(r"FATAL|DEBUG *:|libc *:|am_(crash|kill|proc_died|proc_start|low_memory|anr|finish)|wm_(finish|destroy|on_)|has died|Killing|lowmemorykiller|ANR in|" + PKG, x)]
+    print("===== JOURNAL =====\n" + "\n".join(x[:230] for x in k[-90:]), flush=True)
+sys.excepthook = bilan
+
 srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w"), stderr=subprocess.STDOUT); atexit.register(srv.kill)
 for _ in range(60):
     try: JETON = urllib.request.urlopen("http://localhost:8080/_jeton").read().decode(); break
@@ -73,6 +80,11 @@ for o in ("Bouquets", "Journal", "Réglages"): tap(o, last=True); shot(o.lower()
 retour(); assert find("Codes d'accès", attente=5), "retour doit ramener aux codes"; print("RETOUR OK")
 sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); shot("paysage", 4); assert find("Codes d'accès", attente=5); sh("settings put system user_rotation 0"); time.sleep(3)
 
+for i in range(8): # la fermeture inattendue vue une fois ne doit jamais revenir
+    arret(); ouvre(); assert find("Codes d'accès", attente=20), f"ouverture {i}"
+    tap("Awa Kone…") if find("Awa Kone…") else tap(f"{c[:3]} {c[3:6]} {c[6:]}…"); assert find("Copier", attente=5) and devant(), f"fiche {i}"
+    retour(); assert find("Codes d'accès", attente=5) and devant(), f"retour {i}"
+print("HUIT OUVERTURES OK")
 # 3. Sans Internet, puis avec
 arret(); srv.kill(); srv.wait(); ouvre(); assert find("Pas de connexion", attente=20), "la panne doit être expliquée"; shot("hors_ligne")
 srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w"), stderr=subprocess.STDOUT); atexit.register(srv.kill); time.sleep(3)

@@ -25,6 +25,8 @@ jobs:
         include:
           - { nom: telephone, api: 34, target: google_apis, arch: x86_64, profil: pixel_6 }
           - { nom: tablette, api: 33, target: google_apis, arch: x86_64, profil: pixel_c }
+          - { nom: tablette2, api: 35, target: google_apis, arch: x86_64, profil: pixel_c }
+          - { nom: telephone2, api: 31, target: google_apis, arch: x86_64, profil: pixel_4 }
           - { nom: ancien, api: 24, target: default, arch: x86_64, profil: Nexus 5 }
     steps:
       - uses: actions/checkout@v4

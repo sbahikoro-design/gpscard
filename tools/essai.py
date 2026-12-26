@@ -57,7 +57,8 @@ ouvre("--es essai http://10.0.2.2:8080/exec"); assert find("Mot de passe", atten
 p = find("Entrer"); d = int(sh("wm density").split()[-1]) / 160
 sh(f"input tap {p[0]} {int(p[1] - 62 * d)}"); time.sleep(1.5); sh("input text essai-essai"); shot("clavier"); sh("input keyevent ENTER")
 assert find("Codes d'accès", attente=15), "la connexion doit ouvrir les codes"; shot("codes")
-tap("Créer"); shot("nouveau"); retour(); assert find("Codes d'accès", attente=5) and devant(), "retour doit fermer la fiche"
+tap("Créer"); shot("nouveau"); retour(); shot("apres_retour"); print("devant :", devant(), "| fiche :", find("Nouveau code"), "| codes :", find("Codes d'accès", attente=5), "|", sh("dumpsys activity activities | grep -i resumedactivity").split("\n")[:3]); print("logs :", "\n".join(subprocess.run(["adb","logcat","-d","-t","60","chromium:V","WindowManager:W","*:S"],capture_output=True).stdout.decode("utf-8","replace").splitlines()[-12:]))
+assert find("Codes d'accès", attente=5), "retour doit fermer la fiche"; assert devant(), "retour ne doit pas quitter"
 tap("Créer"); tap("Nom du client"); sh("input text Awa"); retour(); time.sleep(1); shot("rempli", 0)
 c = admin("creerCodes", {"client": "Awa Kone", "telephone": "0701020304", "duree": 1, "unite": "mois", "appareilsMax": 1, "bouquets": [admin("tout")["bouquets"][0]["id"]], "quantite": 1})[0]
 retour() if not find("Codes d'accès") else None

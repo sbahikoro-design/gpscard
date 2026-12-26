@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     private LinearLayout cover;
     private ProgressBar spin;
     private TextView title, text, button;
-    private boolean loading, failed, retried, atHome = true;
+    private boolean loading, failed, retried;
     private long lastBack;
     private ConnectivityManager.NetworkCallback net;
 
@@ -75,10 +75,9 @@ public class MainActivity extends Activity {
             + "P.removeItem=function(k){if(k==='j')B.keep('');return r.call(this,k)}}catch(e){}"
             + "var q=function(x){return document.querySelector(x)},vis=function(e){return !!e&&!e.hidden};"
             + "addEventListener('click',function(e){var l=e.target.closest&&e.target.closest('a[href]');if(l&&/^https?:/.test(l.href)){e.preventDefault();B.open(l.href)}},true);"
-            + "addEventListener('message',function(e){if(e.data!=='bsges-retour')return;var d=q('dialog[open]');if(d){d.close();return}var c=q('[data-o=codes]');if(c)c.click()});"
-            + "var last='',ready=0;setInterval(function(){if(!q('#app')||!q('#lf'))return;"
-            + "if(!ready&&(vis(q('#app'))||(vis(q('#log'))&&vis(q('#lf')))||(q('#le')&&q('#le').textContent))){ready=1;B.ready()}"
-            + "var o=q('[data-o=codes]'),h=!q('dialog[open]')&&(!vis(q('#app'))||!o||o.classList.contains('on'))?'1':'0';if(h!==last){last=h;B.home(h==='1')}},150)})();";
+            + "addEventListener('message',function(e){if(e.data!=='bsges-retour'||!q('#app')||!q('#lf'))return;var d=q('dialog[open]'),c=q('[data-o=codes]');if(d)d.close();else if(vis(q('#app'))&&c&&!c.classList.contains('on'))c.click();else{B.back(false);return}B.back(true)});"
+            + "var t=setInterval(function(){if(!q('#app')||!q('#lf'))return;"
+            + "if(vis(q('#app'))||(vis(q('#log'))&&vis(q('#lf')))||(q('#le')&&q('#le').textContent)){clearInterval(t);B.ready()}},150)})();";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -267,7 +266,6 @@ public class MainActivity extends Activity {
         root.removeView(web);
         web.destroy();
         web = null;
-        atHome = true;
     }
 
     // ---------- Page ----------
@@ -377,19 +375,31 @@ public class MainActivity extends Activity {
         public void ready() { main.post(MainActivity.this::reveal); }
 
         @JavascriptInterface
-        public void home(boolean h) { main.post(() -> atHome = h); }
+        public void back(boolean done) {
+            main.post(() -> {
+                main.removeCallbacks(quit);
+                if (!done) quit.run();
+            });
+        }
 
         @JavascriptInterface
         public void open(String url) { main.post(() -> external(url)); }
     }
 
+    /** Retour : la page ferme sa fiche ou revient aux codes ; sinon, deux appuis quittent. */
     @Override
     public void onBackPressed() {
-        if (!atHome && web != null && cover.getVisibility() != View.VISIBLE) {
-            // La page est dans plusieurs cadres emboîtés : le message les parcourt tous
-            web.evaluateJavascript("(function f(w){try{w.postMessage('bsges-retour','*')}catch(e){}for(var i=0;i<w.length;i++)f(w[i])})(window)", null);
+        main.removeCallbacks(quit);
+        if (web == null || cover.getVisibility() == View.VISIBLE) {
+            quit.run();
             return;
         }
+        main.postDelayed(quit, 700); // si la page ne répond pas
+        // La page est dans plusieurs cadres emboîtés : le message les parcourt tous
+        web.evaluateJavascript("(function f(w){try{w.postMessage('bsges-retour','*')}catch(e){}for(var i=0;i<w.length;i++)f(w[i])})(window)", null);
+    }
+
+    private final Runnable quit = () -> {
         long now = SystemClock.elapsedRealtime();
         if (now - lastBack < 2500) {
             finish();
@@ -397,5 +407,5 @@ public class MainActivity extends Activity {
         }
         lastBack = now;
         Toast.makeText(this, "Appuie encore pour quitter", Toast.LENGTH_SHORT).show();
-    }
+    };
 }

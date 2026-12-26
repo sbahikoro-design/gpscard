@@ -82,7 +82,7 @@ for _ in range(60):
 def admin(f, *a):
     r = json.loads(urllib.request.urlopen(urllib.request.Request("http://localhost:8080/_appel?f=" + f, data=json.dumps([JETON, *a]).encode())).read()); assert "e" not in r, r; return r["r"]
 subprocess.run(["adb", "install", "-r", "app-release.apk"], check=True)
-sh("settings put global hide_error_dialogs 1"); sh("settings put secure immersive_mode_confirmations confirmed"); sh("am force-stop com.google.android.apps.nexuslauncher"); sh("logcat -c")
+sh("settings put global hide_error_dialogs 1"); sh("settings put global heads_up_notifications_enabled 0"); sh("settings put secure immersive_mode_confirmations confirmed"); sh("am force-stop com.google.android.apps.nexuslauncher"); sh("logcat -c")
 sh("pm disable-user --user 0 com.google.android.gms"); time.sleep(5) # sur un appareil virtuel neuf, ils redémarrent sans cesse et ferment les applis web
 print("WebView :", sh("dumpsys webviewupdate | grep -i 'current webview'").strip())
 

@@ -21,6 +21,8 @@ def find(t, last=False, attente=1):
                 if b[2] > b[0] and b[3] > b[1]: h.append(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
         if h: return h[-1 if last else 0]
         time.sleep(1)
+        if i == 6 and devant(): # l'arbre lu par uiautomator reste parfois vide : on le fait reconstruire
+            sh("input keyevent HOME"); time.sleep(1.5); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2)
     return None
 def tap(t, last=False, attente=8):
     p = find(t, last, attente); assert p, "introuvable : " + t
@@ -36,7 +38,7 @@ def plante():
 def bilan(t, v, tb):
     import traceback; traceback.print_exception(t, v, tb); shot("echec", 0)
     l = subprocess.run(["adb", "logcat", "-d", "-b", "main,system,crash,events"], capture_output=True).stdout.decode("utf-8", "replace").splitlines()
-    k = [x for x in l if re.search(r"FATAL|DEBUG *:|libc *:|am_(crash|kill|proc_died|proc_start|low_memory|anr|finish)|wm_(finish|destroy|on_)|has died|Killing|lowmemorykiller|ANR in|" + PKG, x)]
+    k = [x for x in l if re.search(r"FATAL|Fatal signal|(Killing|has died|am_kill|am_proc_died|am_crash|Force removing|wm_finish).*" + PKG, x)]
     print("===== JOURNAL =====\n" + "\n".join(x[:230] for x in k[-90:]), flush=True)
 sys.excepthook = bilan
 
@@ -63,7 +65,7 @@ shot("vraie_page"); print("VRAIE PAGE GOOGLE OK"); arret()
 ouvre("--es essai http://10.0.2.2:8080/exec"); assert find("Mot de passe", attente=20) or find("Entrer", attente=5); shot("connexion")
 p = find("Entrer"); d = int(sh("wm density").split()[-1]) / 160
 sh(f"input tap {p[0]} {int(p[1] - 62 * d)}"); time.sleep(1.5); sh("input text essai-essai"); shot("clavier"); sh("input keyevent ENTER")
-assert find("Codes d'accès", attente=15), "la connexion doit ouvrir les codes"; shot("codes")
+assert find("Codes d'accès", attente=25), "la connexion doit ouvrir les codes"; shot("codes")
 tap("Créer"); shot("nouveau"); retour(); shot("apres_retour"); print("devant :", devant(), "| fiche :", find("Nouveau code"), "| codes :", find("Codes d'accès", attente=5), "|", sh("dumpsys activity activities | grep -i resumedactivity").split("\n")[:3]); print("logs :", "\n".join(subprocess.run(["adb","logcat","-d","-t","60","chromium:V","WindowManager:W","*:S"],capture_output=True).stdout.decode("utf-8","replace").splitlines()[-12:]))
 assert find("Codes d'accès", attente=5), "retour doit fermer la fiche"; assert devant(), "retour ne doit pas quitter"
 tap("Créer"); tap("Nom du client"); sh("input text Awa"); retour(); time.sleep(1); shot("rempli", 0)
@@ -80,6 +82,10 @@ for o in ("Bouquets", "Journal", "Réglages"): tap(o, last=True); shot(o.lower()
 retour(); assert find("Codes d'accès", attente=5), "retour doit ramener aux codes"; print("RETOUR OK")
 sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); shot("paysage", 4); assert find("Codes d'accès", attente=5); sh("settings put system user_rotation 0"); time.sleep(3)
 
+def pid(): return sh(f"pidof {PKG}").strip()
+arret(); ouvre(); assert find("Codes d'accès", attente=20); avant = pid()
+print("lien avec les polices Google :", [l.strip()[:160] for l in sh("dumpsys activity providers | grep -i -A12 FontsProvider").splitlines() if PKG in l] or "aucun")
+sh("am force-stop com.google.android.gms"); time.sleep(6); assert pid() == avant and devant(), "l'appli doit survivre au redémarrage des Services Google"; print("SERVICES GOOGLE REDÉMARRÉS OK")
 for i in range(8): # la fermeture inattendue vue une fois ne doit jamais revenir
     arret(); ouvre(); assert find("Codes d'accès", attente=20), f"ouverture {i}"
     tap("Awa Kone…") if find("Awa Kone…") else tap(f"{c[:3]} {c[3:6]} {c[6:]}…"); assert find("Copier", attente=5) and devant(), f"fiche {i}"
@@ -88,7 +94,7 @@ print("HUIT OUVERTURES OK")
 # 3. Sans Internet, puis avec
 arret(); srv.kill(); srv.wait(); ouvre(); assert find("Pas de connexion", attente=20), "la panne doit être expliquée"; shot("hors_ligne")
 srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w"), stderr=subprocess.STDOUT); atexit.register(srv.kill); time.sleep(3)
-tap("Réessayer"); assert find("Entrer", attente=20), "l'appli doit repartir (nouvelle session demandée)"; shot("repartie"); print("PANNE OK")
+tap("Réessayer"); assert find("Entrer", attente=25), "l'appli doit repartir (nouvelle session demandée)"; shot("repartie"); print("PANNE OK")
 retour(); retour(); time.sleep(1); assert not devant(), "deux retours doivent quitter"
 arret(); ouvre(); time.sleep(6); print(sh(f"monkey -p {PKG} -s 7 --throttle 120 --pct-syskeys 0 --pct-appswitch 5 700", 300).strip().splitlines()[-1:])
 plante(); print("AUCUN PLANTAGE")

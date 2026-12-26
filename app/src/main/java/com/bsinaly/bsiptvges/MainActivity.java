@@ -286,6 +286,27 @@ public class MainActivity extends Activity {
                 return true;
             }
 
+            /** La police est dans l'appli : plus rapide, et rien ne dépend des Services Google Play (Android ferme l'appli quand ils redémarrent). */
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String h = r.getUrl().getHost(), f = r.getUrl().getLastPathSegment();
+                try {
+                    if ("fonts.googleapis.com".equals(h)) return local("text/css", new java.io.ByteArrayInputStream((
+                            "@font-face{font-family:Figtree;font-weight:300 500;src:url(https://fonts.gstatic.com/bsges/medium.ttf)}"
+                            + "@font-face{font-family:Figtree;font-weight:600 900;src:url(https://fonts.gstatic.com/bsges/bold.ttf)}").getBytes("UTF-8")));
+                    if ("fonts.gstatic.com".equals(h) && ("medium.ttf".equals(f) || "bold.ttf".equals(f))) return local("font/ttf", getAssets().open(f));
+                } catch (java.io.IOException ignored) {
+                }
+                return null;
+            }
+
+            private WebResourceResponse local(String type, java.io.InputStream in) {
+                java.util.HashMap<String, String> head = new java.util.HashMap<>();
+                head.put("Access-Control-Allow-Origin", "*");
+                head.put("Cache-Control", "max-age=31536000");
+                return new WebResourceResponse(type, "UTF-8", 200, "OK", head, in);
+            }
+
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) stop("Pas de connexion", "L'administration a besoin d'Internet. Elle se rouvrira seule dès que la connexion revient.", "Réessayer", MainActivity.this::start);

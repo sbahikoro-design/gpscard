@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     private LinearLayout cover;
     private ProgressBar spin;
     private TextView title, text, button;
-    private boolean loading, failed, atHome = true;
+    private boolean loading, failed, retried, atHome = true;
     private long lastBack;
     private ConnectivityManager.NetworkCallback net;
 
@@ -187,14 +187,27 @@ public class MainActivity extends Activity {
 
     private void reveal() {
         if (failed || !loading) return;
-        loading = false;
+        loading = retried = false;
         main.removeCallbacks(late);
         cover.animate().alpha(0).setDuration(220).withEndAction(() -> cover.setVisibility(View.GONE)).start();
         if (web != null) web.requestFocus();
     }
 
-    /** Google met parfois du temps : après 25 s on montre ce qu'il y a. */
-    private final Runnable late = this::reveal;
+    /** La page n'est pas apparue (Google renvoie parfois une page d'erreur) : un nouvel essai tout seul, puis un message clair. */
+    private final Runnable late = () -> {
+        if (!loading || failed) return;
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            reveal();
+        } else if (!retried) {
+            retried = true;
+            loading = false;
+            start();
+        } else {
+            retried = false;
+            dropWeb();
+            stop("Google ne répond pas", "La page d'administration n'arrive pas à s'ouvrir. Attends un instant, puis réessaie.", "Réessayer", this::start);
+        }
+    };
 
     // ---------- Adresse ----------
 
@@ -244,7 +257,8 @@ public class MainActivity extends Activity {
             return;
         }
         root.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
-        main.postDelayed(late, 25000);
+        main.removeCallbacks(late);
+        main.postDelayed(late, 60000); // connexion lente : on patiente
         web.loadUrl(address);
     }
 
@@ -319,7 +333,9 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView v, String url) {
-                if (!script) main.postDelayed(late, 2500);
+                if (!loading || failed || v != web) return;
+                main.removeCallbacks(late);
+                main.postDelayed(late, script ? 20000 : 2500);
             }
 
             @Override

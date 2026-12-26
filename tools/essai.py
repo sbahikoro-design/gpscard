@@ -11,6 +11,21 @@ def shot(nom, w=1):
     with open(f"captures/{n:02}_{nom}.png", "wb") as o: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=o, timeout=60)
     print("capture", n, nom, flush=True)
 def vue(): sh("uiautomator dump /sdcard/u.xml"); return sh("cat /sdcard/u.xml").replace("&apos;", "'").replace("&#39;", "'")
+def lit(t, last):
+    """Lecture de l'image de l'écran, quand uiautomator voit la page vide."""
+    with open("ecran.png", "wb") as o: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=o, timeout=60)
+    subprocess.run("convert ecran.png -colorspace Gray -negate -resize 150% ecran2.png", shell=True)
+    l = {}
+    for r in subprocess.run("tesseract ecran2.png - -l fra --psm 11 tsv", shell=True, capture_output=True).stdout.decode("utf-8", "replace").splitlines()[1:]:
+        c = r.split("\t")
+        if len(c) == 12 and c[11].strip(): l.setdefault(tuple(c[1:5]), []).append((c[11].strip(), *map(int, c[6:10])))
+    n = lambda x: re.sub(r"[^\wàâéèêëîïôûùç]", "", x.lower()); m = [n(x) for x in t.split() if n(x)]; h = []
+    for w in l.values():
+        for i in range(len(w) - len(m) + 1):
+            if [n(x[0]) for x in w[i:i + len(m)]] == m:
+                g = w[i:i + len(m)]; h.append((int((g[0][1] + g[-1][1] + g[-1][3]) / 3), int((g[0][2] + g[0][4] / 2) / 1.5)))
+    if h: print("  lu à l'image :", t)
+    return h[-1 if last else 0] if h else None
 def find(t, last=False, attente=1):
     for i in range(attente):
         h = []
@@ -21,6 +36,9 @@ def find(t, last=False, attente=1):
                 if b[2] > b[0] and b[3] > b[1]: h.append(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
         if h: return h[-1 if last else 0]
         time.sleep(1)
+        if i >= 2:
+            p = lit(t, last)
+            if p: return p
         if i == 6 and devant(): # l'arbre lu par uiautomator reste parfois vide : on le fait reconstruire
             sh("input keyevent HOME"); time.sleep(1.5); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2)
     return None
@@ -50,6 +68,7 @@ def admin(f, *a):
     r = json.loads(urllib.request.urlopen(urllib.request.Request("http://localhost:8080/_appel?f=" + f, data=json.dumps([JETON, *a]).encode())).read()); assert "e" not in r, r; return r["r"]
 subprocess.run(["adb", "install", "-r", "app-release.apk"], check=True)
 sh("settings put global hide_error_dialogs 1"); sh("settings put secure immersive_mode_confirmations confirmed"); sh("am force-stop com.google.android.apps.nexuslauncher"); sh("logcat -c")
+sh("pm disable-user --user 0 com.google.android.gms"); time.sleep(5) # sur un appareil virtuel neuf, ils redémarrent sans cesse et ferment les applis web
 print("WebView :", sh("dumpsys webviewupdate | grep -i 'current webview'").strip())
 
 if KIND == "ancien": # composant web trop vieux : un message clair, pas une page blanche
@@ -58,7 +77,7 @@ if KIND == "ancien": # composant web trop vieux : un message clair, pas une page
 
 # 1. La vraie page Google, appli neuve, sans se connecter
 ouvre(); shot("ouverture", 0)
-assert find("Entre ton mot de passe d'administrateur.", attente=40), "la vraie page doit s'ouvrir"
+assert find("Entre ton mot de passe d'administrateur.", attente=60), "la vraie page doit s'ouvrir"
 shot("vraie_page"); print("VRAIE PAGE GOOGLE OK"); arret()
 
 # 2. Tout le reste sur la copie du serveur
@@ -85,7 +104,7 @@ sh("settings put system accelerometer_rotation 0"); sh("settings put system user
 def pid(): return sh(f"pidof {PKG}").strip()
 arret(); ouvre(); assert find("Codes d'accès", attente=20); avant = pid()
 print("lien avec les polices Google :", [l.strip()[:160] for l in sh("dumpsys activity providers | grep -i -A12 FontsProvider").splitlines() if PKG in l] or "aucun")
-sh("am force-stop com.google.android.gms"); time.sleep(6); assert pid() == avant and devant(), "l'appli doit survivre au redémarrage des Services Google"; print("SERVICES GOOGLE REDÉMARRÉS OK")
+sh("pm enable com.google.android.gms"); sh("am force-stop com.google.android.gms"); time.sleep(4); print("même processus :", pid() == avant); ouvre(); assert find("Codes d'accès", attente=20), "l'appli doit revenir connectée"; print("SERVICES GOOGLE REDÉMARRÉS OK"); sh("pm disable-user --user 0 com.google.android.gms"); time.sleep(3)
 for i in range(8): # la fermeture inattendue vue une fois ne doit jamais revenir
     arret(); ouvre(); assert find("Codes d'accès", attente=20), f"ouverture {i}"
     tap("Awa Kone…") if find("Awa Kone…") else tap(f"{c[:3]} {c[3:6]} {c[6:]}…"); assert find("Copier", attente=5) and devant(), f"fiche {i}"

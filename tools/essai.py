@@ -11,40 +11,51 @@ def shot(nom, w=1):
     with open(f"captures/{n:02}_{nom}.png", "wb") as o: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=o, timeout=60)
     print("capture", n, nom, flush=True)
 def vue(): sh("uiautomator dump /sdcard/u.xml"); return sh("cat /sdcard/u.xml").replace("&apos;", "'").replace("&#39;", "'")
-def lit(t, last):
-    """Lecture de l'image de l'écran, quand uiautomator voit la page vide."""
-    with open("ecran.png", "wb") as o: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=o, timeout=60)
-    import unicodedata
-    n = lambda x: re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", x.lower()).encode("ascii", "ignore").decode())
-    but = n(t); h = []
-    for mode in ("-negate", ""): # texte clair sur fond nuit, puis texte sombre sur bouton orange
-        subprocess.run(f"convert ecran.png -colorspace Gray {mode} -resize 150% ecran2.png", shell=True)
-        l = {}
-        for r in subprocess.run("tesseract ecran2.png - -l fra --psm 11 tsv", shell=True, capture_output=True).stdout.decode("utf-8", "replace").splitlines()[1:]:
-            c = r.split("\t")
-            if len(c) == 12 and n(c[11]): l.setdefault(tuple(c[1:5]), []).append((n(c[11]), *map(int, c[6:10])))
-        for w in l.values():
-            for i in range(len(w)):
-                for k in range(i, len(w)):
-                    if "".join(x[0] for x in w[i:k + 1]) == but:
-                        h.append((int((w[i][1] + w[k][1] + w[k][3]) / 3), int((w[i][2] + w[i][4] / 2) / 1.5)))
-        if h: print("  lu à l'image :", t); return h[-1 if last else 0]
-    return None
+CHERCHE = """(function(t,p,d){var c=[...document.querySelectorAll('body *')].filter(e=>{if(e.matches('script,style'))return false;var r=e.getBoundingClientRect();if(!r.width||!r.height||r.bottom<0||r.top>innerHeight)return false;
+var g=document.querySelector('dialog[open]');if(g&&!g.contains(e))return false;
+var x=(e.innerText||e.getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim();return p?x.startsWith(t):x===t});
+c=c.filter(e=>!c.some(f=>f!==e&&e.contains(f)));if(!c.length)return null;var r=c[d?c.length-1:0].getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})(%s,%s,%s)"""
+def page(t, last):
+    """Demande à la page d'essai où se trouve un texte ; None si elle n'est pas là."""
+    import websocket
+    n = sh(f"pidof {PKG}").strip().split()
+    if not n or not devant(): return None
+    subprocess.run(["adb", "forward", "tcp:9333", f"localabstract:webview_devtools_remote_{n[0]}"], capture_output=True)
+    try:
+        c = [x for x in json.loads(urllib.request.urlopen("http://localhost:9333/json", timeout=5).read()) if x["type"] == "page" and "10.0.2.2" in x["url"]]
+        if not c: return None
+        w = websocket.create_connection(c[-1]["webSocketDebuggerUrl"], timeout=6, suppress_origin=True)
+    except Exception: return None
+    try:
+        k = [0]; ctx = []
+        def appel(m, **a):
+            k[0] += 1; w.send(json.dumps({"id": k[0], "method": m, "params": a}))
+            while True:
+                r = json.loads(w.recv())
+                if r.get("method") == "Runtime.executionContextCreated": ctx.append(r["params"]["context"]["id"])
+                if r.get("id") == k[0]: return r.get("result", {}).get("result", {}).get("value")
+        appel("Runtime.enable")
+        for x in list(ctx):
+            f = appel("Runtime.evaluate", expression="var f=document.querySelector('iframe');f?[f.getBoundingClientRect().left+screenX,f.getBoundingClientRect().top+screenY,devicePixelRatio]:null", contextId=x, returnByValue=True)
+            if f: cadre = f
+        for x in ctx:
+            r = appel("Runtime.evaluate", expression=CHERCHE % (json.dumps(t.rstrip("…")), json.dumps(t.endswith("…")), json.dumps(last)), contextId=x, returnByValue=True)
+            if r: return int((r[0] + cadre[0]) * cadre[2]), int((r[1] + cadre[1]) * cadre[2])
+    except Exception as e: print("  page :", type(e).__name__, e)
+    finally: w.close()
 def find(t, last=False, attente=1):
     for i in range(attente):
+        p = page(t, last)
+        if p: return p
         h = []
         for m in re.finditer(r"<node [^>]*>", vue()):
             tx = re.findall(r'(?:text|content-desc)="([^"]*)"', m[0])
-            if any(t == x.strip() if not t.endswith("…") else x.startswith(t[:-1]) for x in tx):
+            if any(x.strip() == t for x in tx):
                 b = list(map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', m[0]).groups()))
                 if b[2] > b[0] and b[3] > b[1]: h.append(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
         if h: return h[-1 if last else 0]
         time.sleep(1)
-        if i >= 2:
-            p = lit(t, last)
-            if p: return p
-        if i == 6 and devant(): # l'arbre lu par uiautomator reste parfois vide : on le fait reconstruire
-            sh("input keyevent HOME"); time.sleep(1.5); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2)
+        if i == 6 and devant(): sh("input keyevent HOME"); time.sleep(1.5); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2)
     return None
 def tap(t, last=False, attente=8):
     p = find(t, last, attente); assert p, "introuvable : " + t
@@ -117,7 +128,8 @@ print("HUIT OUVERTURES OK")
 # 3. Sans Internet, puis avec
 arret(); srv.kill(); srv.wait(); ouvre(); assert find("Pas de connexion", attente=20), "la panne doit être expliquée"; shot("hors_ligne")
 srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w"), stderr=subprocess.STDOUT); atexit.register(srv.kill); time.sleep(3)
-tap("Réessayer"); assert find("Entrer", attente=25) or find("Entre ton mot de passe d'administrateur.", attente=8), "l'appli doit repartir (nouvelle session demandée)"; shot("repartie"); print("PANNE OK")
-retour(); retour(); time.sleep(1); assert not devant(), "deux retours doivent quitter"
+tap("Réessayer"); assert find("Entrer", attente=25) , "l'appli doit repartir (nouvelle session demandée)"; shot("repartie"); print("PANNE OK")
+if "mInputShown=true" in sh("dumpsys input_method"): retour() # ferme d'abord le clavier
+retour(); assert devant(), "un seul retour ne doit pas quitter"; sh("input keyevent BACK; sleep 0.4; input keyevent BACK"); time.sleep(1.5); assert not devant(), "deux retours doivent quitter"
 arret(); ouvre(); time.sleep(6); print(sh(f"monkey -p {PKG} -s 7 --throttle 120 --pct-syskeys 0 --pct-appswitch 5 700", 300).strip().splitlines()[-1:])
 plante(); print("AUCUN PLANTAGE")

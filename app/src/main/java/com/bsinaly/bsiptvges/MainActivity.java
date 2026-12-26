@@ -285,6 +285,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true); // la page vit dans un cadre googleusercontent
         w.addJavascriptInterface(new Bridge(), "BSGES");
+        if (test) WebView.setWebContentsDebuggingEnabled(true); // banc d'essai seulement
         final boolean script = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
         if (script) WebViewCompat.addDocumentStartJavaScript(w, SCRIPT, new HashSet<>(Arrays.asList(
                 test ? new String[]{TEST + "8080", TEST + "8081"} : new String[]{"https://*.googleusercontent.com"})));

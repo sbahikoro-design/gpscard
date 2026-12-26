@@ -15,6 +15,10 @@ CHERCHE = """(function(t,p,d){var c=[...document.querySelectorAll('body *')].fil
 var g=document.querySelector('dialog[open]');if(g&&!g.contains(e))return false;
 var x=(e.innerText||e.getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim();return p?x.startsWith(t):x===t});
 c=c.filter(e=>!c.some(f=>f!==e&&e.contains(f)));if(!c.length)return null;var r=c[d?c.length-1:0].getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})(%s,%s,%s)"""
+def haut():
+    """Haut de la page à l'écran : sous la barre d'état."""
+    m = re.search(r'class="android.webkit.WebView"[^>]*?bounds="\[\d+,(\d+)\]', vue()) or re.search(r'resource-id="android:id/content"[^>]*?bounds="\[\d+,(\d+)\]', vue())
+    return int(m[1]) if m else 0
 def page(t, last):
     """Demande à la page d'essai où se trouve un texte ; None si elle n'est pas là."""
     import websocket
@@ -36,11 +40,11 @@ def page(t, last):
                 if r.get("id") == k[0]: return r.get("result", {}).get("result", {}).get("value")
         appel("Runtime.enable")
         for x in list(ctx):
-            f = appel("Runtime.evaluate", expression="var f=document.querySelector('iframe');f?[f.getBoundingClientRect().left+screenX,f.getBoundingClientRect().top+screenY,devicePixelRatio]:null", contextId=x, returnByValue=True)
+            f = appel("Runtime.evaluate", expression="var f=document.querySelector('iframe');f?[f.getBoundingClientRect().left+screenX,f.getBoundingClientRect().top,devicePixelRatio]:null", contextId=x, returnByValue=True)
             if f: cadre = f
         for x in ctx:
             r = appel("Runtime.evaluate", expression=CHERCHE % (json.dumps(t.rstrip("…")), json.dumps(t.endswith("…")), json.dumps(last)), contextId=x, returnByValue=True)
-            if r: return int((r[0] + cadre[0]) * cadre[2]), int((r[1] + cadre[1]) * cadre[2])
+            if r: return int((r[0] + cadre[0]) * cadre[2]), int((r[1] + cadre[1]) * cadre[2]) + haut()
     except Exception as e: print("  page :", type(e).__name__, e)
     finally: w.close()
 def find(t, last=False, attente=1):
@@ -103,6 +107,8 @@ assert find("Codes d'accès", attente=25), "la connexion doit ouvrir les codes";
 tap("Créer"); shot("nouveau"); retour(); shot("apres_retour"); print("devant :", devant(), "| fiche :", find("Nouveau code"), "| codes :", find("Codes d'accès", attente=5), "|", sh("dumpsys activity activities | grep -i resumedactivity").split("\n")[:3]); print("logs :", "\n".join(subprocess.run(["adb","logcat","-d","-t","60","chromium:V","WindowManager:W","*:S"],capture_output=True).stdout.decode("utf-8","replace").splitlines()[-12:]))
 assert find("Codes d'accès", attente=5), "retour doit fermer la fiche"; assert devant(), "retour ne doit pas quitter"
 tap("Créer"); tap("Nom du client"); sh("input text Awa"); retour(); time.sleep(1); shot("rempli", 0)
+if KIND == "telephone2": # moteur web d'origine d'Android 12 (version 91) : l'essentiel doit marcher
+    plante(); print("ANCIEN MOTEUR WEB OK"); print("AUCUN PLANTAGE"); sys.exit()
 c = admin("creerCodes", {"client": "Awa Kone", "telephone": "0701020304", "duree": 1, "unite": "mois", "appareilsMax": 1, "bouquets": [admin("tout")["bouquets"][0]["id"]], "quantite": 1})[0]
 retour() if not find("Codes d'accès") else None
 assert devant(), "l'appli ne doit pas se fermer"

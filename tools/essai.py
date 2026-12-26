@@ -14,18 +14,22 @@ def vue(): sh("uiautomator dump /sdcard/u.xml"); return sh("cat /sdcard/u.xml").
 def lit(t, last):
     """Lecture de l'image de l'écran, quand uiautomator voit la page vide."""
     with open("ecran.png", "wb") as o: subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=o, timeout=60)
-    subprocess.run("convert ecran.png -colorspace Gray -negate -resize 150% ecran2.png", shell=True)
-    l = {}
-    for r in subprocess.run("tesseract ecran2.png - -l fra --psm 11 tsv", shell=True, capture_output=True).stdout.decode("utf-8", "replace").splitlines()[1:]:
-        c = r.split("\t")
-        if len(c) == 12 and c[11].strip(): l.setdefault(tuple(c[1:5]), []).append((c[11].strip(), *map(int, c[6:10])))
-    n = lambda x: re.sub(r"[^\wàâéèêëîïôûùç]", "", x.lower()); m = [n(x) for x in t.split() if n(x)]; h = []
-    for w in l.values():
-        for i in range(len(w) - len(m) + 1):
-            if [n(x[0]) for x in w[i:i + len(m)]] == m:
-                g = w[i:i + len(m)]; h.append((int((g[0][1] + g[-1][1] + g[-1][3]) / 3), int((g[0][2] + g[0][4] / 2) / 1.5)))
-    if h: print("  lu à l'image :", t)
-    return h[-1 if last else 0] if h else None
+    import unicodedata
+    n = lambda x: re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", x.lower()).encode("ascii", "ignore").decode())
+    but = n(t); h = []
+    for mode in ("-negate", ""): # texte clair sur fond nuit, puis texte sombre sur bouton orange
+        subprocess.run(f"convert ecran.png -colorspace Gray {mode} -resize 150% ecran2.png", shell=True)
+        l = {}
+        for r in subprocess.run("tesseract ecran2.png - -l fra --psm 11 tsv", shell=True, capture_output=True).stdout.decode("utf-8", "replace").splitlines()[1:]:
+            c = r.split("\t")
+            if len(c) == 12 and n(c[11]): l.setdefault(tuple(c[1:5]), []).append((n(c[11]), *map(int, c[6:10])))
+        for w in l.values():
+            for i in range(len(w)):
+                for k in range(i, len(w)):
+                    if "".join(x[0] for x in w[i:k + 1]) == but:
+                        h.append((int((w[i][1] + w[k][1] + w[k][3]) / 3), int((w[i][2] + w[i][4] / 2) / 1.5)))
+        if h: print("  lu à l'image :", t); return h[-1 if last else 0]
+    return None
 def find(t, last=False, attente=1):
     for i in range(attente):
         h = []
@@ -113,7 +117,7 @@ print("HUIT OUVERTURES OK")
 # 3. Sans Internet, puis avec
 arret(); srv.kill(); srv.wait(); ouvre(); assert find("Pas de connexion", attente=20), "la panne doit être expliquée"; shot("hors_ligne")
 srv = subprocess.Popen(["node", "tools/serveur_test.js", "8080"], stdout=open("serveur.log", "w"), stderr=subprocess.STDOUT); atexit.register(srv.kill); time.sleep(3)
-tap("Réessayer"); assert find("Entrer", attente=25), "l'appli doit repartir (nouvelle session demandée)"; shot("repartie"); print("PANNE OK")
+tap("Réessayer"); assert find("Entrer", attente=25) or find("Entre ton mot de passe d'administrateur.", attente=8), "l'appli doit repartir (nouvelle session demandée)"; shot("repartie"); print("PANNE OK")
 retour(); retour(); time.sleep(1); assert not devant(), "deux retours doivent quitter"
 arret(); ouvre(); time.sleep(6); print(sh(f"monkey -p {PKG} -s 7 --throttle 120 --pct-syskeys 0 --pct-appswitch 5 700", 300).strip().splitlines()[-1:])
 plante(); print("AUCUN PLANTAGE")

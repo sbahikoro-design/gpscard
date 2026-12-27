@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /** Une page de préparation à la fois : chaîne, match, style, textes, spots, diffusion, équipe. */
 public class EditActivity extends Activity {
-    private static final String[] TITLES = {"Ma chaîne", "Le match", "Score et affiches", "Textes", "Spots", "Où diffuser", "Qui tient le score ?"};
+    private static final String[] TITLES = {"Logo et nom", "Le match", "Score et affiches", "Bandeau et textes", "Spots", "Où diffuser", "Seul ou à deux"};
     private LinearLayout in; private int sec; private int pick; private final M m = App.m;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); Ui.bars(this, Ui.BG, false); sec = getIntent().getIntExtra("s", 0); if (b != null) pick = b.getInt("pick");
@@ -28,8 +28,8 @@ public class EditActivity extends Activity {
     private void add(View v, int top) { in.addView(v, Ui.wide(this, top)); }
     private void build() {
         in.removeAllViews(); LinearLayout h = Ui.row(this); Button back = Ui.button(this, "‹  Retour", Ui.BG, Ui.INK, v -> finish()); back.setPadding(0, 0, Ui.dp(this, 16), 0); h.addView(back); in.addView(h);
-        add(Ui.text(this, TITLES[sec], 36, Draw.C8, Ui.INK), 4);
-        switch (sec) { case 0: chaine(); break; case 1: match(); break; case 2: style(); break; case 3: textes(); break; case 4: spots(); break; case 5: diffuser(); break; default: equipe(); }
+        boolean mt = m.match(); String ti = sec == 1 && !mt ? (m.mode == M.EVENT ? "L'événement" : "Mon émission") : sec == 2 && !mt ? "Affiches" : TITLES[sec]; add(Ui.text(this, ti, 36, Draw.C8, Ui.INK), 4);
+        switch (sec) { case 0: chaine(); break; case 1: if (mt) match(); else show(); break; case 2: style(); break; case 3: textes(); break; case 4: spots(); break; case 5: diffuser(); break; default: equipe(); }
     }
     private void picture(String path, String empty, int code, Runnable del) {
         LinearLayout r = Ui.row(this); ImageView v = new ImageView(this); v.setScaleType(ImageView.ScaleType.FIT_CENTER); int s = Ui.dp(this, 96), q = Ui.dp(this, 8); v.setPadding(q, q, q, q); v.setContentDescription(empty);
@@ -73,6 +73,16 @@ public class EditActivity extends Activity {
         add(Ui.toggle(this, "Montrer le logo et le nom", m.showLogo, b -> { m.showLogo = b; App.changed(); }), 8); add(Ui.toggle(this, "Montrer le nom de la chaîne", m.showName, b -> { m.showName = b; App.changed(); }), 0); add(Ui.toggle(this, "Montrer « EN DIRECT »", m.showBadge, b -> { m.showBadge = b; App.changed(); }), 0);
         add(Ui.labeled(this, "Couleur de la chaîne", Ui.colors(this, m.accent, c -> { m.accent = c; App.changed(); })), 14);
     }
+    private void show() {
+        boolean ev = m.mode == M.EVENT;
+        add(Ui.labeled(this, ev ? "Nom de l'événement" : "Titre de l'émission", Ui.field(this, ev ? "Exemple : Mariage de Awa et Moussa" : "Exemple : Le grand débat", m.topic, false, s -> { m.topic = s; App.changed(); })), 14);
+        add(Ui.labeled(this, ev ? "Une phrase de présentation" : "Sujet du jour", Ui.field(this, "Facultatif", m.theme, false, s -> { m.theme = s; App.changed(); })), 12);
+        add(Ui.head(this, "Personnes à présenter"), 26); add(Ui.body(this, "Pendant le direct, touchez un nom : il s'affiche 8 secondes puis se retire tout seul."), 6);
+        for (M.Person x : m.people) { LinearLayout l = Ui.row(this); int p = Ui.dp(this, 14); l.setPadding(p, Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8)); l.setBackground(Ui.box(this, Ui.WHITE, 12)); LinearLayout c = Ui.col(this); c.addView(Ui.text(this, x.name, 18, Draw.B7, Ui.INK)); if (!x.role.isEmpty()) c.addView(Ui.text(this, x.role, 15, Draw.B5, Ui.SOFT)); l.addView(c, Ui.lp(0, -2, 1));
+            l.addView(Ui.button(this, "Modifier", Ui.WHITE, Ui.INK, v -> Ui.prompt(this, "Modifier", new String[]{"Nom", "Fonction"}, new String[]{x.name, x.role}, false, "Garder", "Annuler", a -> { if (!a[0].isEmpty()) { x.name = a[0]; x.role = a[1]; App.changed(); build(); } }))); l.addView(Ui.button(this, "Retirer", Ui.WHITE, 0xFFB01A08, v -> { m.people.remove(x); App.changed(); build(); })); add(l, 8); }
+        add(Ui.button(this, "Ajouter une personne", Ui.INK, Ui.WHITE, v -> Ui.prompt(this, "Ajouter une personne", new String[]{"Nom", "Fonction"}, new String[]{"", ""}, false, "Ajouter", "Annuler", a -> { if (!a[0].isEmpty()) { m.people.add(new M.Person(a[0], a[1])); App.changed(); build(); } })), 10);
+        add(Ui.head(this, "Rendez-vous"), 26); add(Ui.labeled(this, "Date et heure", Ui.field(this, "Exemple : Dimanche 20h00", m.when, false, s -> { m.when = s; App.changed(); })), 8); add(Ui.labeled(this, "Lieu", Ui.field(this, "Facultatif", m.venue, false, s -> { m.venue = s; App.changed(); })), 12);
+    }
     private void match() {
         add(Ui.labeled(this, "Compétition", Ui.field(this, "Exemple : Tournoi de l'amitié, finale", m.comp, false, s -> { m.comp = s; App.changed(); })), 12);
         for (int i = 0; i < 2; i++) {
@@ -93,11 +103,12 @@ public class EditActivity extends Activity {
         M x = m.copy(); x.showTicker = false; x.showTitle = false; if (x.period == 0) { x.period = 3; x.clockBase = 4032000; x.clockStart = 0; x.t[0].score = 2; x.t[1].score = 1; } return x;
     }
     private void style() {
-        add(Ui.head(this, "Tableau de score"), 16); View[] cards = new View[4];
+        if (m.match()) { add(Ui.head(this, "Tableau de score"), 16); View[] cards = new View[4];
         for (int r = 0; r < 2; r++) { LinearLayout l = Ui.row(this); for (int i = 0; i < 2; i++) { int k = r * 2 + i; M x = sample(); x.scoreStyle = k; x.showPoster = false; x.showScore = true; x.showLogo = false; cards[k] = thumb(x, false, M.SCORES[k], k == m.scoreStyle, () -> { m.scoreStyle = k; App.changed(); for (int j = 0; j < 4; j++) mark(cards[j], j == k); }); l.addView(cards[k], Ui.part(this, i * 10)); } add(l, 10); }
-        add(Ui.head(this, "Affiche du match"), 26); LinearLayout box = Ui.col(this); View[] ps = new View[6];
-        Runnable fill = () -> { box.removeAllViews(); int n = Store.portrait ? 3 : 2; for (int r = 0; r < 6 / n; r++) { LinearLayout l = Ui.row(this); for (int i = 0; i < n; i++) { int k = r * n + i; M x = sample(); x.showPoster = true; x.posterStyle = k; ps[k] = thumb(x, Store.portrait, M.POSTERS[k], k == m.posterStyle, () -> { m.posterStyle = k; App.changed(); for (int j = 0; j < 6; j++) mark(ps[j], j == k); }); l.addView(ps[k], Ui.part(this, i == 0 ? 0 : 10)); } box.addView(l, Ui.wide(this, 10)); } };
-        add(Ui.choice(this, M.KINDS, m.posterKind, false, i -> { m.posterKind = i; App.changed(); fill.run(); }), 10); fill.run(); add(box, 2);
+        }
+        add(Ui.head(this, "Choisissez un modèle"), 22); LinearLayout box = Ui.col(this); View[] ps = new View[6];
+        Runnable fill = () -> { box.removeAllViews(); int n = Store.portrait ? 3 : 2; for (int r = 0; r < 6 / n; r++) { LinearLayout l = Ui.row(this); for (int i = 0; i < n; i++) { int k = r * n + i; M x = sample(); x.showPoster = true; x.posterStyle = k; ps[k] = thumb(x, Store.portrait, m.posters()[k], k == m.posterStyle, () -> { m.posterStyle = k; App.changed(); for (int j = 0; j < 6; j++) mark(ps[j], j == k); }); l.addView(ps[k], Ui.part(this, i == 0 ? 0 : 10)); } box.addView(l, Ui.wide(this, 10)); } };
+        add(Ui.choice(this, m.kinds(), m.posterKind, false, i -> { m.posterKind = i; App.changed(); fill.run(); }), 10); fill.run(); add(box, 2);
     }
     private View thumb(M x, boolean tall, String name, boolean on, Runnable tap) {
         LinearLayout c = Ui.col(this); int p = Ui.dp(this, 5); c.setPadding(p, p, p, p); c.addView(new StageView(this, x, tall, 1), -1, -2); TextView t = Ui.text(this, name, 18, Draw.C8, Ui.INK); t.setPadding(Ui.dp(this, 4), Ui.dp(this, 7), 0, Ui.dp(this, 4)); c.addView(t); mark(c, on); c.setOnClickListener(v -> tap.run()); return c;
@@ -126,25 +137,31 @@ public class EditActivity extends Activity {
     }
     private void diffuser() {
         add(Ui.choice(this, Store.DEST, Store.dest, false, i -> { Store.dest = i; App.changed(); build(); }), 12); int d = Store.dest;
-        String how = d == 0 ? "1. Ouvrez Meta Live Producer avec le bouton ci-dessous et choisissez votre page.\n2. Prenez « Logiciel de streaming ».\n3. Copiez la clé de stream et collez-la ici.\n4. Démarrez le direct dans BS LIVE, puis validez la mise en ligne sur Facebook.\n\nActivez la clé permanente si Facebook la propose : vous ne la collerez qu'une fois. Il faut une page ou un profil professionnel d'au moins 100 abonnés et un compte de plus de 60 jours."
+        String how = d == 0 ? "1. Ouvrez Meta Live Producer avec le bouton ci-dessous et choisissez votre page.\n2. Prenez « Logiciel de streaming ».\n3. Copiez la clé de stream, revenez ici et touchez « Coller ».\n4. Démarrez le direct dans BS LIVE, puis validez la mise en ligne sur Facebook.\n\nActivez la clé permanente si Facebook la propose : vous ne la collerez qu'une fois. Il faut une page ou un profil professionnel d'au moins 100 abonnés et un compte de plus de 60 jours."
             : d == 1 ? "TikTok ne donne une clé qu'à certains comptes. Si le vôtre y a droit, copiez l'adresse du serveur et la clé depuis TikTok, puis collez-les ici. Sinon, le direct TikTok ne peut pas passer par BS LIVE."
-            : d == 2 ? "Dans YouTube Studio, choisissez « Créer », puis « Passer au direct », onglet « Stream ». Copiez la clé de flux et collez-la ici."
+            : d == 2 ? "Dans YouTube Studio, choisissez « Créer », puis « Passer au direct », onglet « Stream ». Copiez la clé de flux, puis revenez ici."
             : "Collez l'adresse RTMP ou RTMPS et la clé données par votre service.";
         add(Ui.body(this, how), 14);
         if (d == 0 || d == 2) add(Ui.button(this, d == 0 ? "Ouvrir Meta Live Producer" : "Ouvrir YouTube Studio", Ui.INK, Ui.WHITE, v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(d == 0 ? "https://www.facebook.com/live/producer" : "https://studio.youtube.com"))); } catch (RuntimeException e) { App.toast("Aucun navigateur trouvé"); } }), 14);
-        EditText k = Ui.field(this, "Collez la clé ici", Store.key[d], false, s -> { Store.key[d] = s; App.changed(); }); k.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); k.setTypeface(Draw.B5); add(Ui.labeled(this, "Clé de diffusion", k), 18);
-        add(Ui.body(this, "Gardez cette clé secrète : elle permet de diffuser sur votre page."), 6);
-        EditText u = Ui.field(this, "rtmps://…", Store.server[d], false, s -> { Store.server[d] = s; App.changed(); }); u.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI); add(Ui.labeled(this, "Adresse du serveur", u), 14);
-        add(Ui.head(this, "Image"), 26); add(Ui.choice(this, new String[]{"Horizontal (match)", "Vertical"}, Store.portrait ? 1 : 0, false, i -> { Store.portrait = i == 1; App.changed(); }), 10);
+        boolean has = !Store.endpoint().isEmpty(); add(Ui.button(this, has ? "Remplacer par la clé copiée" : "Coller la clé copiée", has ? Ui.WHITE : Ui.RED, has ? Ui.INK : Ui.WHITE, v -> {
+            android.content.ClipData cd = getSystemService(android.content.ClipboardManager.class).getPrimaryClip(); String t = cd == null || cd.getItemCount() == 0 ? "" : String.valueOf(cd.getItemAt(0).coerceToText(this));
+            if (Store.paste(t)) { App.changed(); App.toast(Store.endpoint().isEmpty() ? "Clé gardée. Ajoutez l'adresse du serveur." : "Clé enregistrée, vous êtes prêt"); build(); } else App.toast("Aucune clé trouvée. Copiez d'abord la clé de stream.");
+        }), 12);
+        TextView ok = Ui.text(this, has ? "✓ Clé enregistrée sur ce téléphone" : "Aucune clé pour l'instant", 15, Draw.B7, has ? 0xFF1B7A3D : 0xFFB01A08); add(ok, 10);
+        add(Ui.body(this, "Gardez cette clé secrète : elle permet de diffuser sur votre page."), 4);
+        LinearLayout adv = Ui.col(this); EditText k = Ui.field(this, "Clé", Store.key[d], false, s -> { Store.key[d] = s; App.changed(); }); k.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); k.setTypeface(Draw.B5); adv.addView(Ui.labeled(this, "Clé de diffusion", k));
+        EditText u = Ui.field(this, "rtmps://…", Store.server[d], false, s -> { Store.server[d] = s; App.changed(); }); u.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI); adv.addView(Ui.labeled(this, "Adresse du serveur", u), Ui.wide(this, 12));
+        boolean need = d == 1 || d == 3; adv.setVisibility(need ? View.VISIBLE : View.GONE); if (!need) { Button sh = Ui.button(this, "Saisir à la main", Ui.BG, Ui.INK, null); sh.setOnClickListener(v -> { adv.setVisibility(View.VISIBLE); sh.setVisibility(View.GONE); }); add(sh, 4); } add(adv, 12);
+        add(Ui.head(this, "Image"), 26); add(Ui.choice(this, new String[]{"Horizontal", "Vertical"}, Store.portrait ? 1 : 0, false, i -> { Store.portrait = i == 1; App.changed(); }), 10);
         TextView q = Ui.body(this, Engine.QHINT[Store.quality]); add(Ui.labeled(this, "Qualité", Ui.choice(this, Engine.QUALITY, Store.quality, false, i -> { Store.quality = i; q.setText(Engine.QHINT[i]); App.changed(); })), 14); add(q, 8);
         add(Ui.toggle(this, "Enregistrer aussi la vidéo sur ce téléphone", Store.autoRecord, b -> { Store.autoRecord = b; App.changed(); }), 14);
     }
     private void equipe() {
         add(Ui.choice(this, new String[]{"Je gère seul", "On est deux"}, Store.duo ? 1 : 0, false, i -> { Store.duo = i == 1; if (Store.duo) Relay.start(); else Relay.stop(); App.changed(); build(); }), 12);
-        if (!Store.duo) { add(Ui.body(this, "Vous filmez et vous tenez le score sur ce téléphone. Les boutons BUT, le chrono et les affiches sont à côté de l'image."), 16); return; }
-        add(Ui.body(this, "Ce téléphone filme. Une autre personne tient le score depuis son téléphone. Vous pouvez reprendre la main à tout moment."), 16);
+        if (!Store.duo) { add(Ui.body(this, "Vous filmez et vous commandez tout sur ce téléphone. Les boutons sont à côté de l'image."), 16); return; }
+        add(Ui.body(this, "Ce téléphone filme. Une autre personne commande les textes, les affiches et le score depuis son téléphone. Vous pouvez reprendre la main à tout moment."), 16);
         pair(this, in);
-        add(Ui.toggle(this, "Lui confier aussi les textes, affiches et spots", Store.duoAll, b -> { Store.duoAll = b; App.changed(); }), 16);
+        if (m.match()) add(Ui.toggle(this, "Lui confier aussi les textes, affiches et spots", Store.duoAll, b -> { Store.duoAll = b; App.changed(); }), 16);
         add(Ui.button(this, "Changer le code", Ui.WHITE, Ui.INK, v -> { Store.newCode(); App.changed(); build(); }), 8);
     }
     /** Marche à suivre pour relier le deuxième téléphone, avec code et QR. */

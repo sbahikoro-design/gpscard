@@ -27,7 +27,7 @@ final class Compositor extends BaseFilterRender {
     private volatile boolean alive;
     volatile boolean spotOn; volatile int spotW = 16, spotH = 9;
     private float fade;
-    volatile Runnable ready;
+    volatile Runnable ready; volatile long lastFrame;
 
     Compositor() {
         squareVertex = ByteBuffer.allocateDirect(quad.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -66,6 +66,7 @@ final class Compositor extends BaseFilterRender {
     };
 
     @Override protected void drawFilter() {
+        lastFrame = android.os.SystemClock.elapsedRealtime();
         try {
             stOver.updateTexImage(); stOver.getTransformMatrix(mOver);
             stSpot.updateTexImage(); stSpot.getTransformMatrix(mSpot);

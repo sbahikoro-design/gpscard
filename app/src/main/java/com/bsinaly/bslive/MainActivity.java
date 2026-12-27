@@ -30,14 +30,24 @@ public class MainActivity extends Activity {
     @Override protected void onStart() { super.onStart(); App.watchers.add(refresh); fill(); }
     @Override protected void onStop() { super.onStop(); App.watchers.remove(refresh); }
     private void fill() {
-        list.removeAllViews(); M m = App.m; int n = m.spots.size();
-        item(0, "Ma chaîne", m.logo.isEmpty() ? "Ajoutez votre logo" : m.channel.isEmpty() ? "Logo chargé, ajoutez le nom" : m.channel, !m.logo.isEmpty());
-        item(1, "Le match", m.t[0].name.isEmpty() || m.t[1].name.isEmpty() ? "Entrez les deux équipes" : m.t[0].name + " – " + m.t[1].name, !m.t[0].name.isEmpty() && !m.t[1].name.isEmpty());
-        item(2, "Score et affiches", "Tableau " + M.SCORES[m.scoreStyle] + ", affiche " + M.POSTERS[m.posterStyle], true);
-        item(3, "Textes", m.ticker.isEmpty() ? "Bandeau défilant, facultatif" : m.ticker, true);
+        list.removeAllViews(); M m = App.m; int n = m.spots.size(); boolean match = m.match(), key = !Store.endpoint().isEmpty();
+        list.addView(Ui.text(this, "Quel direct faites-vous ?", 24, Draw.C8, Ui.INK), Ui.wide(this, 10));
+        LinearLayout r = Ui.row(this); String[] sub = {"Émission, causerie, infos", "Score, chrono, buts", "Cérémonie, concert, fête"};
+        for (int i = 0; i < 3; i++) {
+            int k = i; boolean on = m.mode == i; LinearLayout c = Ui.col(this); int p = Ui.dp(this, 11); c.setPadding(p, p, Ui.dp(this, 6), p); c.setMinimumHeight(Ui.dp(this, 104)); Ui.paint(c, on ? Ui.INK : Ui.WHITE, 0, 12); c.setSelected(on);
+            TextView t = Ui.text(this, M.MODES[i], 20, Draw.C8, on ? Ui.YEL : Ui.INK); t.setSingleLine(); c.addView(t); c.addView(Ui.text(this, sub[i], 14, Draw.B5, on ? Ui.WHITE : Ui.SOFT), Ui.wide(this, 4));
+            c.setOnClickListener(v -> { m.setMode(k); App.changed(); }); LinearLayout.LayoutParams q = Ui.lp(0, -1, 1); q.leftMargin = i == 0 ? 0 : Ui.dp(this, 8); r.addView(c, q);
+        }
+        list.addView(r, Ui.wide(this, 10));
+        if (!key) item(5, "Relier ma page " + Store.DEST[Store.dest], "À faire une fois : coller la clé de diffusion", false);
+        if (match) item(1, "Le match", m.t[0].name.isEmpty() || m.t[1].name.isEmpty() ? "Entrez les deux équipes" : m.t[0].name + " – " + m.t[1].name, !m.t[0].name.isEmpty() && !m.t[1].name.isEmpty());
+        else item(1, m.mode == M.EVENT ? "L'événement" : "Mon émission", m.topic.isEmpty() ? "Titre et invités, facultatif" : m.topic + (m.people.isEmpty() ? "" : ", " + m.people.size() + (m.people.size() > 1 ? " personnes" : " personne")), true);
+        item(0, "Logo et nom de la chaîne", m.logo.isEmpty() ? "Ajoutez votre logo" : m.channel.isEmpty() ? "Logo chargé, ajoutez le nom" : m.channel, !m.logo.isEmpty());
+        item(2, match ? "Score et affiches" : "Affiches", (match ? "Tableau " + M.SCORES[m.scoreStyle] + ", affiche " : "Modèle ") + m.posters()[m.posterStyle], true);
+        item(3, "Bandeau défilant", m.ticker.isEmpty() ? "Facultatif" : m.ticker, true);
         item(4, "Spots", n == 0 ? "Vidéos ou images, facultatif" : n + (n > 1 ? " spots prêts" : " spot prêt"), true);
-        item(5, "Où diffuser", Store.endpoint().isEmpty() ? "Collez la clé de diffusion " + Store.DEST[Store.dest] : Store.DEST[Store.dest] + ", " + (Store.portrait ? "vertical" : "horizontal") + ", qualité " + Ctl_low(Engine.QUALITY[Store.quality]), !Store.endpoint().isEmpty());
-        item(6, "Qui tient le score ?", Store.duo ? "On est deux : le 2e téléphone s'en charge" : "Je gère seul sur ce téléphone", true);
+        item(6, "Seul ou à deux", Store.duo ? "Un 2e téléphone m'aide" : "Je gère tout sur ce téléphone", true);
+        if (key) item(5, "Où diffuser", Store.DEST[Store.dest] + ", " + (Store.portrait ? "vertical" : "horizontal") + ", qualité " + Ctl_low(Engine.QUALITY[Store.quality]), true);
     }
     private static String Ctl_low(String s) { return s.equals("Full HD") ? s : s.toLowerCase(); }
     private void item(int id, String title, String sub, boolean ok) {

@@ -29,13 +29,13 @@ import java.util.Locale;
 final class Engine implements ConnectChecker {
     static final int IDLE = 0, CONNECTING = 1, LIVE = 2, RETRY = 3;
     static final int[] HEIGHTS = {480, 720, 720, 1080}, KBPS = {1000, 2000, 3500, 5000};
-    static final String[] QUALITY = {"Économie", "Normale", "Haute", "Full HD"};
-    static final String[] QHINT = {"480p, réseau faible. Environ 0,5 Go par heure", "720p, bonne 4G. Environ 1 Go par heure", "720p détaillé, très bonne 4G. Environ 1,6 Go par heure", "1080p, Wi-Fi ou 5G. Environ 2,3 Go par heure"};
+    static final String[] QUALITY = {"Auto", "Économie", "Normale", "Haute", "Full HD"};
+    static final String[] QHINT = {"L'application choisit selon votre réseau, puis s'ajuste pendant le direct", "480p, réseau faible. Environ 0,5 Go par heure", "720p, bonne 4G. Environ 1 Go par heure", "720p détaillé, très bonne 4G. Environ 1,6 Go par heure", "1080p, Wi-Fi ou 5G. Environ 2,3 Go par heure"};
     static Engine I;
 
     private final Context cx; private GenericStream s; private Camera2Source cam; MixMic mic; private Compositor comp;
     volatile int status = IDLE; volatile String error = ""; volatile long since; volatile int kbps;
-    private boolean everLive; private String url = ""; private int maxRate, rate, calm, tight; static javax.net.ssl.TrustManager trust;
+    private boolean everLive; private String url = ""; private int maxRate, ceil, rate, calm, tight; static javax.net.ssl.TrustManager trust;
     boolean portrait; int width, height; boolean torch;
     private File recFile; volatile long recSince; private PowerManager.WakeLock wake;
     private SpotPlayer player; private final ArrayDeque<String> queue = new ArrayDeque<>(); private Runnable imageEnd;
@@ -48,6 +48,37 @@ final class Engine implements ConnectChecker {
     private Object owner; int prepared = -1;
     void claim(Object a) { if (owner != a) { previewOff(); owner = a; } }
     boolean owned(Object a) { return owner == a; }
+    /** Réglage réel : en automatique, choisi d'après le type et le débit annoncé du réseau. */
+    int level() {
+        if (Store.quality > 0) return Store.quality - 1;
+        android.net.NetworkCapabilities n = net(); if (n == null) return 1; int up = n.getLinkUpstreamBandwidthKbps();
+        if (up > 0 && up < 1500) return 0; return n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) && up > 8000 ? 2 : 1;
+    }
+    private android.net.NetworkCapabilities net() { android.net.ConnectivityManager c = cx.getSystemService(android.net.ConnectivityManager.class); return c.getNetworkCapabilities(c.getActiveNetwork()); }
+    boolean online() { android.net.NetworkCapabilities n = net(); return n != null && n.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) && n.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED); }
+    String netName() { android.net.NetworkCapabilities n = net(); return n == null ? "aucun" : n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ? "Wi-Fi" : n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ? "réseau mobile" : "connecté"; }
+    int battery() { return cx.getSystemService(android.os.BatteryManager.class).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY); }
+    boolean charging() { return cx.getSystemService(android.os.BatteryManager.class).isCharging(); }
+    long free() { File d = cx.getExternalFilesDir(null); return (d == null ? cx.getFilesDir() : d).getUsableSpace(); }
+
+    // — surveillance, deux fois par seconde tant que le moteur existe —
+    volatile String warn = ""; private long lastBits, lastFix, hotSince; private int fixes; private boolean watching;
+    private final Runnable guard = new Runnable() { @Override public void run() { if (s == null) { watching = false; return; } try { check(); } catch (Throwable e) { App.log("surveillance", e); } App.ui.postDelayed(this, 700); } };
+    private void check() {
+        long now = SystemClock.elapsedRealtime(); if (App.m.expire(System.currentTimeMillis())) App.changed();
+        // image figée (appel, autre application) : on rouvre la caméra
+        if (comp != null && (busy() || s.isOnPreview()) && comp.lastFrame > 0 && now - comp.lastFrame > 4000 && now - lastFix > 6000) {
+            lastFix = now; Camera2Source c = new Camera2Source(cx);
+            try { s.changeVideoSource(c); cam = c; torch = false; shown = -1; turn(); fixes++; android.util.Log.i("BSTEST", "camera relancee"); } catch (Throwable e) { App.log("camera", e); }
+        }
+        // direct qui n'envoie plus rien sans que la coupure soit signalée
+        if (status == LIVE && lastBits > 0 && now - lastBits > 10000) { lastBits = now; kbps = 0; if (s.getStreamClient().reTry(500, "gel")) { status = RETRY; App.changed(); } }
+        if (recording() && recFile != null && free() < recFile.length() + 400L * 1024 * 1024) { unrecord(); App.toast("Mémoire presque pleine : le film s'arrête, le direct continue."); }
+        int hot = Build.VERSION.SDK_INT >= 29 ? cx.getSystemService(PowerManager.class).getCurrentThermalStatus() : 0;
+        ceil = hot >= 4 ? maxRate / 2 : hot == 3 ? maxRate * 7 / 10 : maxRate; if (rate > ceil && s.isStreaming()) { rate = ceil; s.setVideoBitrateOnFly(rate); }
+        int b = battery(); String w = hot >= 3 ? "Téléphone chaud, mettez-le à l'ombre" : b > 0 && b <= 15 && !charging() ? "Batterie " + b + " %, branchez" : mic != null && busy() && mic.broken ? "Micro occupé par une autre appli" : ""; warn = w;
+    }
+    long lastFrame() { return comp == null ? 0 : comp.lastFrame; } int repaired() { return fixes; }
     boolean ready() { return s != null; }
 
     /** Prépare caméra et encodeurs. Renvoie un message d'erreur, ou null. */
@@ -64,7 +95,7 @@ final class Engine implements ConnectChecker {
                 catch (IllegalArgumentException e) { err = "" + e.getMessage(); App.log("video", e); }
             }
             if (err != null) { close(); return "Cette caméra ne peut pas être utilisée (" + err + ")."; }
-            rate = maxRate;
+            rate = ceil = maxRate; warn = ""; if (!watching) { watching = true; App.ui.postDelayed(guard, 500); }
             return null;
         } catch (Throwable e) { App.log("prepare", e); close(); return "La caméra n'a pas pu s'ouvrir. Fermez les autres applications qui l'utilisent."; }
     }
@@ -106,11 +137,17 @@ final class Engine implements ConnectChecker {
         s.getStreamClient().setReTries(3); if (trust != null) s.getStreamClient().addCertificates(trust); rate = maxRate; calm = tight = 0; hold(true);
         boolean fresh = !s.getGlInterface().isRunning();
         try { s.startStream(url); if (fresh) dress(); } catch (Throwable e) { App.log("direct", e); fail("Le direct n'a pas pu démarrer sur ce téléphone. Essayez une qualité plus basse."); return false; }
-        App.changed(); return true;
+        Store.mark(true); lastBits = 0; App.changed(); return true;
     }
     void unlive() {
+        Store.mark(false); if (bye != null) { App.ui.removeCallbacks(bye); bye = null; }
         if (s != null && s.isStreaming()) s.stopStream();
         status = IDLE; kbps = 0; since = 0; if (!busy()) hold(false); App.changed();
+    }
+    private Runnable bye; boolean leaving() { return bye != null; }
+    /** Montre l'affiche de fin quelques secondes, puis coupe proprement. */
+    void goodbye() {
+        if (bye != null) return; Ctl.run("scene", "n", 3); bye = () -> { bye = null; unlive(); unrecord(); App.m.showPoster = false; App.changed(); }; App.ui.postDelayed(bye, 8000); App.changed();
     }
     private void fail(String msg) { unlive(); error = msg; App.changed(); }
     @Override public void onConnectionStarted(String u) { }
@@ -129,7 +166,7 @@ final class Engine implements ConnectChecker {
     @Override public void onAuthError() { App.ui.post(() -> fail("Le serveur a refusé l'identification.")); }
     @Override public void onAuthSuccess() { }
     @Override public void onNewBitrate(long b) {
-        kbps = (int) (b / 1000);
+        kbps = (int) (b / 1000); lastBits = SystemClock.elapsedRealtime();
         App.ui.post(this::pace);
     }
 
@@ -137,7 +174,7 @@ final class Engine implements ConnectChecker {
     private void pace() {
         if (s == null || !s.isStreaming()) return; int old = rate;
         if (s.getStreamClient().hasCongestion()) { calm = 0; if (++tight >= 2) { tight = 0; rate = Math.max(300000, rate * 7 / 10); } }
-        else { tight = 0; if (++calm >= 6 && rate < maxRate) { calm = 0; rate = Math.min(maxRate, rate * 12 / 10); } }
+        else { tight = 0; if (++calm >= 6 && rate < ceil) { calm = 0; rate = Math.min(ceil, rate * 12 / 10); } }
         if (rate != old) s.setVideoBitrateOnFly(rate);
     }
 

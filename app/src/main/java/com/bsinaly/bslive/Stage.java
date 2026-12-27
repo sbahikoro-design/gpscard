@@ -18,10 +18,10 @@ public final class Stage {
         if (clear) c.drawColor(0, PorterDuff.Mode.CLEAR);
         boolean post = m.showPoster, spot = !m.playing.isEmpty();
         kPost = to(kPost, post, dt / .55f);
-        kScore = to(kScore, m.showScore && !post && !spot && m.scoreStyle == shownStyle, dt / .35f);
+        kScore = to(kScore, m.match() && m.showScore && !post && !spot && m.scoreStyle == shownStyle, dt / .35f);
         if (kScore == 0) shownStyle = m.scoreStyle;
-        if (dt >= 9 && m.showScore && !post) kScore = 1;
-        kTick = to(kTick, m.showTicker && !m.ticker.trim().isEmpty(), dt / .4f);
+        if (dt >= 9 && m.match() && m.showScore && !post) kScore = 1;
+        kTick = to(kTick, m.showTicker && !post && !m.ticker.trim().isEmpty(), dt / .4f);
         kTitle = to(kTitle, m.showTitle && !post && !spot && !(m.line1 + m.line2).trim().isEmpty(), dt / .45f);
         kLogo = to(kLogo, m.showLogo && !post, dt / .3f);
         bottom = H - 40 * u;
@@ -47,7 +47,7 @@ public final class Stage {
         float k = Draw.io(kPost), edge = W * 1.12f * k;
         c.save(); c.clipRect(0, 0, edge, H); posters.draw(c, W, H, m, m.posterStyle, now); c.restore();
         if (k < 1) {
-            d.rect(c, edge, 0, W * .05f, H, m.t[0].color | 0xFF000000); d.rect(c, edge + W * .05f, 0, W * .05f, H, m.t[1].color | 0xFF000000);
+            d.rect(c, edge, 0, W * .05f, H, (m.match() ? m.t[0].color : m.accent) | 0xFF000000); d.rect(c, edge + W * .05f, 0, W * .05f, H, m.match() ? m.t[1].color | 0xFF000000 : Draw.INK);
         }
     }
 
@@ -152,7 +152,7 @@ public final class Stage {
         }
         c.restore();
     }
-    private float cardBase() { return bottom - (m.scoreStyle == 2 && kScore > 0 ? 134 * u : 0) - (m.showLogo && m.logoCorner == 2 && !m.showPoster ? 1.3f * m.logoSize * u + 50 * u : 0); }
+    private float cardBase() { return bottom - (m.match() && m.scoreStyle == 2 && kScore > 0 ? 134 * u : 0) - (m.showLogo && m.logoCorner == 2 && !m.showPoster ? 1.3f * m.logoSize * u + 50 * u : 0); }
 
     private void title() {
         float k = Draw.out(kTitle), k2 = Draw.out(kTitle * 1.6f - .6f), x = 34 * u, max = Math.min(W - 80 * u, 860 * u); int ac = m.accent | 0xFF000000;

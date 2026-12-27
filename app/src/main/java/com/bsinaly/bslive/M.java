@@ -18,6 +18,32 @@ public class M {
             return (s.length() > 3 ? s.substring(0, 3) : s).toUpperCase();
         }
     }
+    /** Personne à présenter à l'écran : animateur, invité, témoin… */
+    public static final class Person { public volatile String name = "", role = ""; public Person(String n, String r) { name = n; role = r; } }
+    public static final int SHOW = 0, MATCH = 1, EVENT = 2;
+    public static final String[] MODES = {"Ma chaîne", "Match", "Événement"};
+    public static final String[] SHOWS = {"Élan", "Scène", "Manchette", "Pagne", "Billet", "Gala"};
+    public static final String[] SHOWKINDS = {"Bientôt", "Pause", "Fin"};
+    public volatile int mode = SHOW;
+    public volatile String topic = "", theme = "";
+    public final List<Person> people = new CopyOnWriteArrayList<>();
+    /** Heure à laquelle le nom à l'écran se retire seul ; 0 = il reste. */
+    public volatile long titleUntil = 0;
+    public boolean match() { return mode == MATCH; }
+    public String[] posters() { return match() ? POSTERS : SHOWS; }
+    public String[] kinds() { return match() ? KINDS : SHOWKINDS; }
+    public String title() { return !topic.isEmpty() ? topic : !channel.isEmpty() ? channel : "Notre direct"; }
+    public void setMode(int k) { if (k == mode) return; mode = k; showPoster = false; posterKind = 0; countdownTo = 0; event = null; }
+    /** Montre un nom et sa fonction ; ms = 0 pour le laisser à l'écran. */
+    public void present(String a, String b, long ms, long now) { line1 = a; line2 = b; titleUntil = ms > 0 ? now + ms : 0; showTitle = true; }
+    /** Gère ce qui doit finir tout seul : nom affiché, compte à rebours. Vrai si quelque chose a changé. */
+    public boolean expire(long now) {
+        boolean c = false;
+        if (showTitle && titleUntil > 0 && now >= titleUntil) { showTitle = false; titleUntil = 0; c = true; }
+        if (countdownTo > 0 && now >= countdownTo) { countdownTo = 0; if (showPoster) showPoster = false; c = true; }
+        return c;
+    }
+
     public static final class Goal {
         public final int team; public final String player; public final int minute;
         public Goal(int t, String p, int m) { team = t; player = p; minute = m; }
@@ -136,7 +162,7 @@ public class M {
     }
     /** Copie figée, pour dessiner des vignettes sans toucher au direct. */
     public M copy() {
-        M o = new M();
+        M o = new M(); o.mode = mode; o.topic = topic; o.theme = theme; o.people.addAll(people);
         o.channel = channel; o.logo = logo; o.accent = accent; o.logoCorner = logoCorner; o.logoSize = logoSize; o.showLogo = showLogo; o.showName = showName; o.showBadge = showBadge;
         for (int i = 0; i < 2; i++) { o.t[i].name = t[i].name; o.t[i].abbr = t[i].abbr; o.t[i].logo = t[i].logo; o.t[i].color = t[i].color; o.t[i].score = t[i].score; }
         o.comp = comp; o.venue = venue; o.when = when; o.half = half; o.added = added; o.period = period; o.clockBase = clockBase; o.clockStart = clockStart;

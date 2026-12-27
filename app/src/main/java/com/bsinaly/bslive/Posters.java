@@ -16,7 +16,7 @@ final class Posters {
         c = cv; W = w; H = h; u = Math.min(w, h) / 720f; tall = h > w; m = model; now = t;
         A = m.t[0]; B = m.t[1]; kind = m.posterKind;
         c.save(); c.clipRect(0, 0, W, H);
-        switch (style) {
+        if (!m.match()) show(style); else switch (style) {
             case 1: stade(); break;
             case 2: manchette(); break;
             case 3: pagne(); break;
@@ -42,6 +42,107 @@ final class Posters {
         if (!scored()) return;
         d.text(c, m.scorers(0), ax, y, size, max, alA, Draw.C6, col);
         d.text(c, m.scorers(1), bx, y, size, max, alB, Draw.C6, col);
+    }
+
+    // ————— affiches d'émission et d'événement —————
+    private String say() {
+        if (m.countdownTo > now && kind < 2) return (kind == 1 ? "REPRISE DANS " : "DÉBUT DANS ") + M.mmss(m.countdownTo - now + 999);
+        return kind == 1 ? "NOUS REVENONS TOUT DE SUITE" : kind == 2 ? "MERCI DE NOUS AVOIR SUIVIS" : "LE DIRECT COMMENCE BIENTÔT";
+    }
+    private String guests() {
+        StringBuilder b = new StringBuilder(); int n = 0;
+        for (M.Person x : m.people) { if (n == 3) { b.append("…"); break; } if (n++ > 0) b.append("  ·  "); b.append(x.name); }
+        return b.toString();
+    }
+    private boolean pic() { return Draw.images != null && !m.logo.isEmpty() && Draw.images.get(m.logo) != null; }
+    /** Grand titre sur une à trois lignes, à la plus grande taille qui tient. Renvoie le bas du bloc. */
+    private float big(String s, float x, float top, float w, float h, int al, android.graphics.Typeface f, int col, boolean center) {
+        String[] best = {s}; float size = 0;
+        for (int n = 1; n <= 3; n++) {
+            String[] l = lines(s, n); if (l == null) break; float z = h / n / .98f;
+            for (String t : l) z = Math.min(z, d.fit(t, f, w, z)); if (z > size * 1.08f) { size = z; best = l; }
+        }
+        float used = size * .98f * best.length, y = top + (center ? (h - used) / 2 : 0);
+        for (int i = 0; i < best.length; i++) d.text(c, best[i], x, y + size * (.82f + .98f * i), size, w, al, f, col);
+        return y + used;
+    }
+    private static String[] lines(String s, int n) {
+        String[] w = s.trim().split("\\s+"); if (w.length < n) return null; if (n == 1) return new String[]{s.trim()};
+        String[] best = null; int len = 9999;
+        for (int i = 1; i < w.length; i++) { // coupe la plus équilibrée
+            String a = String.join(" ", java.util.Arrays.copyOfRange(w, 0, i)), r = String.join(" ", java.util.Arrays.copyOfRange(w, i, w.length));
+            String[] q = n == 2 ? new String[]{r} : lines(r, 2); if (q == null) continue; int k = a.length(); for (String t : q) k = Math.max(k, t.length());
+            if (k < len) { len = k; best = new String[n]; best[0] = a; System.arraycopy(q, 0, best, 1, q.length); }
+        }
+        return best;
+    }
+    private void tag(String s, float x, float y, float size, float max, int al, int bg, int fg) {
+        float w = Math.min(max, d.width(s, Draw.C8, size) + size * .9f), x0 = al == Draw.C ? x - w / 2 : x;
+        d.rect(c, x0, y, w, size * 1.42f, bg); d.text(c, s, x0 + w / 2, y + size * 1.06f, size, w - size * .6f, Draw.C, Draw.C8, fg);
+    }
+    /** Thème, invités et rendez-vous, l'un sous l'autre. */
+    private void under(float x, float y, float w, int al, int c1, int c2) {
+        String[] t = {m.theme, guests(), kind == 0 ? info() : ""}; float[] z = {42, 34, 30}; float k = tall ? 1.05f : 1;
+        for (int i = 0; i < 3; i++) if (!t[i].isEmpty()) { y += z[i] * k * u; d.text(c, t[i], x, y, z[i] * k * u, w, al, i == 1 ? Draw.C8 : Draw.C6, i == 1 ? c2 : c1); y += 16 * u; }
+    }
+    private float need() { return (m.theme.isEmpty() ? 0 : 60) * u + (guests().isEmpty() ? 0 : 52) * u + (kind != 0 || info().isEmpty() ? 0 : 48) * u; }
+    private void show(int style) {
+        int ac = m.accent | 0xFF000000, on = Draw.on(ac), ink = Draw.INK; String t = m.title(); boolean lg = pic(); float nd = need() * (tall ? 1.05f : 1);
+        if (style == 1) { // Scène
+            d.grad(c, 0, 0, W, H, 0, 0, 0, H, 0xFF0B0F1A, Draw.mix(0xFF0B0F1A, ac, .28f));
+            float fl = H * .86f; for (int i = 0; i < 4; i++) { float x = W * (.1f + .267f * i), to = W * (.5f + (i - 1.5f) * -.16f), b = W * (tall ? .2f : .1f);
+                c.save(); d.path.reset(); d.path.moveTo(x - 8 * u, 0); d.path.lineTo(x + 8 * u, 0); d.path.lineTo(to + b, fl); d.path.lineTo(to - b, fl); d.path.close(); c.clipPath(d.path);
+                d.grad(c, 0, 0, W, fl, 0, 0, 0, fl, Draw.a(i % 2 == 0 ? Draw.mix(ac, Draw.WHITE, .55f) : Draw.WHITE, .5f), 0x05FFFFFF); c.restore(); d.round(c, x - 22 * u, -8 * u, 44 * u, 26 * u, 8 * u, 0xFF2A3140); }
+            d.fill(Draw.a(Draw.WHITE, .12f)); d.rf.set(W * .14f, fl - H * .045f, W * .86f, fl + H * .045f); c.drawOval(d.rf, p);
+            float top = (tall ? 150 : 70) * u; if (lg) { float z = (tall ? 220 : 130) * u; d.image(c, m.logo, W / 2 - z / 2, top, z, z, 1); top += z + 20 * u; }
+            float bot = H - (tall ? 260 : 130) * u - nd; float y = big(t.toUpperCase(), W / 2, top, W * .84f, bot - top, Draw.C, Draw.C9, Draw.WHITE, true);
+            under(W / 2, y + 14 * u, W * .84f, Draw.C, 0xFFDCE4EC, Draw.WHITE); tag(say(), W / 2, H - (tall ? 190 : 104) * u, 40 * u, W * .86f, Draw.C, ac, on); return;
+        }
+        if (style == 2) { // Manchette
+            float mg = 54 * u; d.rect(c, 0, 0, W, H, 0xFFF3F5F7); float hy = tall ? 150 * u : 66 * u;
+            d.text(c, m.channel.isEmpty() ? "EN DIRECT" : m.channel.toUpperCase(), mg, hy, 38 * u, W * (lg ? .6f : .8f), Draw.L, Draw.C8, ink);
+            if (lg) { float z = (tall ? 120 : 76) * u; d.image(c, m.logo, W - mg - z, hy - z + 10 * u, z, z, 1); }
+            d.rect(c, mg, hy + 22 * u, W - 2 * mg, 7 * u, ink); float fb = 104 * u, top = hy + 60 * u, y = big(t.toUpperCase(), mg + 44 * u, top, W - 2 * mg - 44 * u, H - fb - top - nd - 50 * u, Draw.L, Draw.C9, ink, !tall || nd == 0);
+            d.rect(c, mg, top, 20 * u, H - fb - top - 34 * u, ac); under(mg + 44 * u, y + 14 * u, W - 2 * mg - 44 * u, Draw.L, 0xFF3B4552, ink);
+            d.rect(c, 0, H - fb, W, fb, ac); d.text(c, say(), mg, H - 34 * u, 54 * u, W - 2 * mg, Draw.L, Draw.C8, on); return;
+        }
+        if (style == 3) { // Pagne
+            int cream = 0xFFFFF3DC, dark = 0xFF1C1430, k2 = Draw.mix(ac, dark, .55f); d.rect(c, 0, 0, W, H, dark); float s = 150 * u; int row = 0;
+            for (float y = 0; y < H + s; y += s * .5f, row++) { int q = 0; for (float x = (row % 2) * s / 2; x < W + s; x += s, q++) { int k = (row / 2 + q) % 2 == 0 ? ac : k2; float r = s * .5f;
+                d.fill(cream); c.drawCircle(x, y, r, p); d.fill(k); c.drawCircle(x, y, r * .88f, p); d.fill(cream); for (int i = 0; i < 8; i++) { double g = i * Math.PI / 4; c.drawCircle(x + (float) Math.cos(g) * r * .62f, y + (float) Math.sin(g) * r * .62f, r * .13f, p); } c.drawCircle(x, y, r * .36f, p); d.fill(dark); c.drawCircle(x, y, r * .24f, p); } }
+            float mx = (tall ? 54 : 120) * u, my = (tall ? 170 : 78) * u, w = W - 2 * mx, h = H - 2 * my; d.rect(c, mx - 12 * u, my - 12 * u, w + 24 * u, h + 24 * u, dark); d.rect(c, mx, my, w, h, cream);
+            float top = my + 40 * u; if (lg) { float z = (tall ? 190 : 112) * u; d.image(c, m.logo, W / 2 - z / 2, top - 12 * u, z, z, 1); top += z + 4 * u; }
+            float bot = my + h - 110 * u - nd, y = big(t.toUpperCase(), W / 2, top, w - 90 * u, bot - top, Draw.C, Draw.C8, dark, true); under(W / 2, y + 12 * u, w - 80 * u, Draw.C, dark, dark);
+            d.rect(c, mx, my + h - 80 * u, w, 80 * u, dark); d.text(c, say(), W / 2, my + h - 25 * u, 42 * u, w - 50 * u, Draw.C, Draw.C8, cream); return;
+        }
+        if (style == 4) { // Billet
+            int pap = 0xFFFDFEFF, gr = 0xFF4A5361; d.rect(c, 0, 0, W, H, ac); for (int i = 0; i < 40; i++) d.rect(c, 0, i * 72 * u, W, 36 * u, 0x0F000000);
+            float mx = (tall ? 56 : 84) * u, my = (tall ? 170 : 92) * u, w = W - 2 * mx, h = H - 2 * my; d.round(c, mx + 10 * u, my + 14 * u, w, h, 26 * u, 0x40000000); d.round(c, mx, my, w, h, 26 * u, pap);
+            float cut = tall ? my + h * .74f : mx + w * .74f; d.fill(ac);
+            if (tall) { c.drawCircle(mx, cut, 30 * u, p); c.drawCircle(mx + w, cut, 30 * u, p); for (float x = mx + 50 * u; x < mx + w - 40 * u; x += 26 * u) d.rect(c, x, cut - 2 * u, 14 * u, 4 * u, 0xFFB4BDC8); }
+            else { c.drawCircle(cut, my, 30 * u, p); c.drawCircle(cut, my + h, 30 * u, p); for (float y = my + 50 * u; y < my + h - 40 * u; y += 26 * u) d.rect(c, cut - 2 * u, y, 4 * u, 14 * u, 0xFFB4BDC8); }
+            float mw = tall ? w : cut - mx, mh = tall ? cut - my : h, x0 = mx + 48 * u; d.text(c, "VOUS ÊTES INVITÉS", x0, my + 72 * u, 36 * u, mw - 96 * u, Draw.L, Draw.C8, gr); d.rect(c, x0, my + 92 * u, mw - 96 * u, 3 * u, 0xFFD5DBE2);
+            float top = my + 112 * u, y = big(t.toUpperCase(), x0, top, mw - 100 * u, mh - 142 * u - nd - 16 * u, Draw.L, Draw.C9, ink, nd == 0); under(x0, y + 12 * u, mw - 96 * u, Draw.L, gr, ink);
+            float sx = tall ? W / 2 : (cut + mx + w) / 2, sw = (tall ? w : mx + w - cut) - 50 * u, sy = tall ? cut + 24 * u : my + 40 * u, sh = tall ? my + h - cut - 48 * u : h - 80 * u;
+            if (lg) { float z = Math.min(sw, sh * .5f); d.image(c, m.logo, sx - z / 2, sy, z, z, 1); sy += z + 10 * u; sh -= z + 10 * u; }
+            big(say(), sx, sy, sw, sh, Draw.C, Draw.C8, ink, true); return;
+        }
+        if (style == 5) { // Gala
+            int g0 = 0xFFF6E3A1, g1 = 0xFFC2963A, bk = 0xFF0C0B0D; d.rect(c, 0, 0, W, H, bk); float far = (float) Math.hypot(W, H);
+            for (int i = 0; i <= 28; i++) { double q = Math.PI * (1 + i / 28f); d.line(c, W / 2, H * 1.02f, W / 2 + (float) Math.cos(q) * far, H * 1.02f + (float) Math.sin(q) * far, (i % 2 == 0 ? 3 : 1.2f) * u, Draw.a(g1, i % 2 == 0 ? .26f : .16f)); }
+            d.fill(g1); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4 * u); float e = 26 * u; c.drawRect(e, e, W - e, H - e, p); p.setStrokeWidth(1.5f * u); c.drawRect(e + 11 * u, e + 11 * u, W - e - 11 * u, H - e - 11 * u, p); p.setStyle(Paint.Style.FILL);
+            float top = (tall ? 170 : 76) * u; if (lg) { float z = (tall ? 220 : 130) * u; d.image(c, m.logo, W / 2 - z / 2, top - 10 * u, z, z, 1); top += z + 10 * u; }
+            float bot = H - (tall ? 250 : 150) * u - nd, y = big(t.toUpperCase(), W / 2, top, W * .8f, bot - top, Draw.C, Draw.C8, g0, true); under(W / 2, y + 12 * u, W * .8f, Draw.C, 0xFFE9E2D0, Draw.WHITE);
+            tag(say(), W / 2, H - (tall ? 190 : 122) * u, 40 * u, W * .8f, Draw.C, g0, bk); return;
+        }
+        // Élan
+        d.rect(c, 0, 0, W, H, ac); d.grad(c, 0, 0, W, H, 0, 0, W, H, 0, 0x59000000); float k = .22f; int hi = Draw.mix(ac, Draw.WHITE, .1f), lo = Draw.mix(ac, ink, .35f);
+        if (tall) { float y = H * .7f; d.poly(c, lo, 0, y + W * k, W, y, W, H, 0, H); d.poly(c, Draw.WHITE, 0, y + W * k - 16 * u, W, y - 16 * u, W, y, 0, y + W * k); d.poly(c, hi, 0, 0, W * .5f, 0, 0, W * .5f * k * 2); }
+        else { float x = W * .72f; d.poly(c, lo, x + H * k, 0, W, 0, W, H, x, H); d.poly(c, Draw.WHITE, x + H * k - 16 * u, 0, x + H * k, 0, x, H, x - 16 * u, H); d.poly(c, hi, 0, 0, W * .16f, 0, W * .16f - H * k * .6f, H * .6f, 0, H * .6f); }
+        float mg = (tall ? 56 : 64) * u, w = tall ? W - 2 * mg : W * .72f - mg - 30 * u, top = (tall ? 200 : 78) * u; tag(say(), mg, top, 40 * u, w, Draw.L, Draw.WHITE, ink);
+        float bot = tall ? H * .68f : H - 60 * u, y = big(t.toUpperCase(), mg, top + 80 * u, w, bot - top - 80 * u - nd, Draw.L, Draw.C9, on, true); under(mg, y + 12 * u, w, Draw.L, Draw.a(on, .85f), on);
+        float z = (tall ? 230 : 214) * u, cx = tall ? W - mg - z / 2 : W * .893f, cy = tall ? H * .88f : H / 2;
+        if (lg) d.image(c, m.logo, cx - z / 2, cy - z / 2, z, z, 1); else big(m.channel.isEmpty() || m.topic.isEmpty() ? "EN DIRECT" : m.channel.toUpperCase(), cx, cy - z / 2, z, z, Draw.C, Draw.C8, Draw.on(lo), true);
     }
 
     // 1 — deux camps séparés par une diagonale

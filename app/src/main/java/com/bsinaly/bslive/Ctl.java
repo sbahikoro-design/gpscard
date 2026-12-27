@@ -14,8 +14,8 @@ final class Ctl {
     /** Commandes ouvertes au deuxième téléphone, selon le réglage choisi. */
     static boolean allowed(String a) {
         switch (a) {
-            case "goal": case "minus": case "scorer": case "card": case "clock": case "add": case "next": case "added": case "score": return true;
-            case "ticker": case "title": case "poster": case "kind": case "count": case "spot": case "stop": return Store.duoAll;
+            case "goal": case "minus": case "scorer": case "card": case "clock": case "add": case "next": case "added": case "score": return App.m.match();
+            case "ticker": case "title": case "poster": case "kind": case "count": case "spot": case "stop": case "scene": case "person": case "subject": return Store.duoAll || !App.m.match();
             default: return false;
         }
     }
@@ -33,10 +33,16 @@ final class Ctl {
             case "added": m.added = Math.max(0, Math.min(20, o.optInt("n"))); break;
             case "score": m.showScore = o.optBoolean("on"); break;
             case "ticker": if (o.has("text")) m.ticker = cut(o.optString("text"), 600); m.showTicker = o.optBoolean("on") && !m.ticker.isEmpty(); break;
-            case "title": if (o.has("l1")) { m.line1 = cut(o.optString("l1"), 60); m.line2 = cut(o.optString("l2"), 90); } m.showTitle = o.optBoolean("on"); break;
-            case "kind": m.posterKind = Math.max(0, Math.min(3, o.optInt("n"))); break;
+            case "title": if (o.has("l1")) { m.line1 = cut(o.optString("l1"), 60); m.line2 = cut(o.optString("l2"), 90); } m.titleUntil = 0; m.showTitle = o.optBoolean("on"); break;
+            case "kind": m.posterKind = Math.max(0, Math.min(m.kinds().length - 1, o.optInt("n"))); break;
             case "poster": if (o.has("n")) m.posterStyle = Math.max(0, Math.min(5, o.optInt("n"))); m.showPoster = o.optBoolean("on"); if (m.showPoster && !m.playing.isEmpty() && Engine.I != null) Engine.I.stopSpot(); break;
-            case "count": int mn = o.optInt("n"); m.countdownTo = mn <= 0 ? 0 : now + Math.min(120, mn) * 60000L; break;
+            case "scene": { // 0 bientôt, 1 caméra, 2 pause, 3 fin
+                int k = o.optInt("n"); if (Engine.I != null && !m.playing.isEmpty()) Engine.I.stopSpot(); m.countdownTo = 0;
+                if (k == 1) m.showPoster = false; else { m.showTitle = false; m.posterKind = k == 0 ? 0 : k == 2 ? (m.match() ? 3 : 1) : 2; m.showPoster = true; } break;
+            }
+            case "person": { int k = o.optInt("n"); if (k >= 0 && k < m.people.size()) { M.Person x = m.people.get(k); if (m.showTitle && m.line1.equals(x.name)) m.showTitle = false; else { m.showPoster = false; m.present(x.name, x.role, 8000, now); } } break; }
+            case "subject": if (m.showTitle && m.line1.equals(m.title())) m.showTitle = false; else { m.showPoster = false; m.present(m.title(), m.theme, 0, now); } break;
+            case "count": int mn = o.optInt("n"); if (mn > 0 && !m.match() && !m.showPoster) { m.posterKind = 0; m.showPoster = true; } m.countdownTo = mn <= 0 ? 0 : now + Math.min(120, mn) * 60000L; break;
             case "spot": if (Engine.I != null) { if (o.has("id")) Engine.I.play(o.optString("id"), false); else Engine.I.playAll(); } break;
             case "stop": if (Engine.I != null) Engine.I.stopSpot(); break;
             default: return;
@@ -50,8 +56,9 @@ final class Ctl {
         for (M.Team x : m.t) t.put(new JSONObject().put("n", x.full()).put("g", x.tag()).put("c", hex(x.color)).put("k", hex(Draw.on(x.color | 0xFF000000))).put("s", x.score));
         o.put("t", t).put("clk", m.clockMs(now)).put("run", m.clockStart > 0).put("per", M.PERIODS[m.period]).put("next", M.NEXT[m.period]).put("pi", m.period).put("added", m.added).put("score", m.showScore)
             .put("ticker", m.ticker).put("ton", m.showTicker).put("l1", m.line1).put("l2", m.line2).put("tion", m.showTitle).put("pon", m.showPoster).put("ps", m.posterStyle).put("pk", m.posterKind).put("cnt", m.countdownTo > now ? m.countdownTo - now : 0)
-            .put("goals", m.goals.size()).put("playing", m.playing).put("all", Store.duoAll).put("posters", new JSONArray(M.POSTERS)).put("kinds", new JSONArray(M.KINDS)).put("ch", m.channel);
-        JSONArray s = new JSONArray(); if (Store.duoAll) for (M.Spot x : m.spots) s.put(new JSONObject().put("id", x.id).put("n", x.name)); o.put("spots", s);
+            .put("goals", m.goals.size()).put("playing", m.playing).put("all", Store.duoAll || !m.match()).put("posters", new JSONArray(m.posters())).put("kinds", new JSONArray(m.kinds())).put("match", m.match()).put("title", m.title()).put("ch", m.channel);
+        JSONArray pe = new JSONArray(); for (M.Person x : m.people) pe.put(x.name); o.put("people", pe);
+        JSONArray s = new JSONArray(); if (Store.duoAll || !m.match()) for (M.Spot x : m.spots) s.put(new JSONObject().put("id", x.id).put("n", x.name)); o.put("spots", s);
         Engine e = Engine.I; o.put("live", e == null ? 0 : e.status);
         return o;
     }

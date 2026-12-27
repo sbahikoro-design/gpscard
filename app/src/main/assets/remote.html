@@ -13,18 +13,19 @@ main{padding:14px;max-width:560px;margin:auto}h2{font-size:15px;margin:24px 0 8p
 .row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;min-width:0}.clk{background:#10141B;color:#fff;border-radius:14px;padding:12px;text-align:center;margin-top:12px}
 #clk{font-size:46px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}.clk button{background:#2B333E;color:#fff}.go{background:#FFC400!important;color:#10141B!important;width:100%;min-height:58px;font-size:18px;margin-top:8px}
 .on{background:#10141B;color:#fff}input,textarea{width:100%;border:1.5px solid #B9C3CF;border-radius:10px;padding:12px;background:#fff}textarea{min-height:80px;resize:vertical}
-.wrap{display:flex;flex-wrap:wrap;gap:8px}.wrap button{flex:1 1 30%}.y{box-shadow:inset 6px 0 #FFC400}.r{box-shadow:inset 6px 0 #D8210D}
+.wrap{display:flex;flex-wrap:wrap;gap:8px}.wrap button{flex:1 1 30%}.two button{flex:1 1 45%;min-height:64px;font-size:19px}.y{box-shadow:inset 6px 0 #FFC400}.r{box-shadow:inset 6px 0 #D8210D}
 #who{position:fixed;inset:auto 0 0;background:#fff;padding:16px;border-radius:18px 18px 0 0;box-shadow:0 -8px 40px #0005;z-index:5}#in{padding:32px 20px;max-width:420px;margin:auto}#code{font-size:34px;text-align:center;letter-spacing:.3em;font-weight:800}
 [hidden]{display:none!important}#err{color:#B01A08;font-weight:700;min-height:24px}
 </style></head><body>
 <div id="in"><h1 style="font-size:28px;line-height:1.15;margin:0 0 8px">Rejoindre le studio</h1><p>Entrez le code à 4 chiffres affiché sur le téléphone qui filme.</p><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code"><p id="err" role="alert"></p><button class="go" id="ok">Entrer</button></div>
 <div id="app" hidden><header><b id="ch">BS LIVE</b><span id="st">Hors direct</span></header><main>
-<div class="teams"><div class="team"><div class="nm" id="n0"></div><div class="sc" id="s0">0</div><button class="but" id="b0">BUT</button><button class="mini" id="m0">Annuler un but</button></div><div class="team"><div class="nm" id="n1"></div><div class="sc" id="s1">0</div><button class="but" id="b1">BUT</button><button class="mini" id="m1">Annuler un but</button></div></div>
+<div id="shw" hidden><b id="tt" style="font-size:22px;line-height:1.2"></b><div class="wrap two" id="sn" style="margin-top:12px"></div><h2>Retour automatique à la caméra dans</h2><div class="row" id="cn"></div><h2>Présenter, 8 secondes à l'écran</h2><div class="wrap two" id="pe"></div><div class="row"><button id="su">Afficher ou masquer le sujet</button></div></div>
+<div id="mat"><div class="teams"><div class="team"><div class="nm" id="n0"></div><div class="sc" id="s0">0</div><button class="but" id="b0">BUT</button><button class="mini" id="m0">Annuler un but</button></div><div class="team"><div class="nm" id="n1"></div><div class="sc" id="s1">0</div><button class="but" id="b1">BUT</button><button class="mini" id="m1">Annuler un but</button></div></div>
 <div class="clk"><div id="per"></div><div id="clk">00:00</div><div class="row"><button data-ms="-60000">−1 min</button><button data-ms="-10000">−10 s</button><button id="pp">Lancer</button><button data-ms="10000">+10 s</button><button data-ms="60000">+1 min</button></div><button class="go" id="nx"></button></div>
 <h2>Temps additionnel</h2><div class="row" id="ad"></div>
 <h2>Cartons</h2><div class="row"><button class="y" id="y0"></button><button class="r" id="r0"></button></div><div class="row"><button class="y" id="y1"></button><button class="r" id="r1"></button></div>
 <div class="row" style="margin-top:16px"><button id="sw"></button></div>
-<div id="more"><h2>Bandeau défilant</h2><textarea id="tk" maxlength="600" aria-label="Texte du bandeau"></textarea><div class="row"><button id="tk1"></button><button id="tk2">Envoyer le texte</button></div>
+</div><div id="more"><h2>Bandeau défilant</h2><textarea id="tk" maxlength="600" aria-label="Texte du bandeau"></textarea><div class="row"><button id="tk1"></button><button id="tk2">Envoyer le texte</button></div>
 <h2>Nom à l'écran</h2><input id="l1" maxlength="60" placeholder="Nom" aria-label="Nom"><input id="l2" maxlength="90" placeholder="Fonction" aria-label="Fonction" style="margin-top:8px"><div class="row"><button id="ti"></button></div>
 <h2>Affiches</h2><div class="wrap" id="pk"></div><div class="wrap" id="ps" style="margin-top:8px"></div><div class="row"><button id="po">Retirer l'affiche</button></div>
 <h2>Spots</h2><div class="wrap" id="sp"></div></div></main></div>
@@ -37,6 +38,7 @@ async function cmd(a,o){navigator.vibrate&&navigator.vibrate(25);try{show(await 
 function lost(){if(++miss>1){esc($('st'),'Liaison perdue');$('st').className=''}}
 function show(s){S=s;at=performance.now();miss=0;$('in').hidden=true;$('app').hidden=false;esc($('ch'),s.ch||'BS LIVE');esc($('st'),['Hors direct','Connexion…','EN DIRECT','Reconnexion…'][s.live]);$('st').className=s.live==2?'l':'';
 for(let i=0;i<2;i++){const t=s.t[i];esc($('n'+i),t.n);$('n'+i).style.cssText=$('b'+i).style.cssText=`background:${t.c};color:${t.k}`;esc($('s'+i),''+t.s);$('m'+i).disabled=!t.s;esc($('y'+i),'Jaune '+t.g);esc($('r'+i),'Rouge '+t.g)}
+$('mat').hidden=!s.match;$('shw').hidden=s.match;esc($('tt'),s.title);const cur=s.playing?-1:!s.pon?1:[0,2,3][s.pk];if(!s.match)list($('sn'),['Bientôt','Caméra','Pause','Fin'],i=>i==cur,i=>cmd('scene',{n:i}));list($('pe'),s.people.length?s.people:['Aucune personne préparée'],i=>s.tion&&s.l1==s.people[i],i=>S.people[i]&&cmd('person',{n:i}));
 esc($('per'),s.per.charAt(0)+s.per.slice(1).toLowerCase());esc($('nx'),s.next);esc($('pp'),s.run?'Pause':'Lancer');tick();
 [...$('ad').children].forEach((b,i)=>b.className=s.added==i?'on':'');esc($('sw'),s.score?'Masquer le score':'Afficher le score');$('more').hidden=!s.all;
 if(!typing.tk)$('tk').value=s.ticker;if(!typing.l1)$('l1').value=s.l1;if(!typing.l2)$('l2').value=s.l2;
@@ -48,6 +50,7 @@ function tick(){if(!S)return;const s=Math.floor((S.clk+(S.run?performance.now()-
 setInterval(tick,250);
 for(let i=0;i<=5;i++){const b=document.createElement('button');b.textContent=i?'+'+i:'0';b.onclick=()=>cmd('added',{n:i});$('ad').append(b)}
 document.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>cmd('add',{ms:+b.dataset.ms}));
+for(const n of [1,2,5,10]){const b=document.createElement('button');b.textContent=n+' min';b.onclick=()=>cmd('count',{n});$('cn').append(b)}$('su').onclick=()=>cmd('subject');
 function who(t,f){esc($('wt'),t);$('wn').value='';ask=f;$('who').hidden=false;setTimeout(()=>$('wn').focus(),60)}
 $('w1').onclick=()=>{const f=ask;$('who').hidden=true;ask=null;f&&f($('wn').value.trim())};$('w0').onclick=()=>{const f=ask;$('who').hidden=true;ask=null;f&&f('')};
 $('wn').onkeydown=e=>{if(e.key=='Enter')$('w1').click()};

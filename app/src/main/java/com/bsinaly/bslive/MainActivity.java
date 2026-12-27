@@ -34,8 +34,8 @@ public class MainActivity extends Activity {
         item(0, "Ma chaîne", m.logo.isEmpty() ? "Ajoutez votre logo" : m.channel.isEmpty() ? "Logo chargé, ajoutez le nom" : m.channel, !m.logo.isEmpty());
         item(1, "Le match", m.t[0].name.isEmpty() || m.t[1].name.isEmpty() ? "Entrez les deux équipes" : m.t[0].name + " – " + m.t[1].name, !m.t[0].name.isEmpty() && !m.t[1].name.isEmpty());
         item(2, "Score et affiches", "Tableau " + M.SCORES[m.scoreStyle] + ", affiche " + M.POSTERS[m.posterStyle], true);
-        item(3, "Textes", m.ticker.isEmpty() ? "Écrivez votre bandeau défilant" : m.ticker, !m.ticker.isEmpty());
-        item(4, "Spots", n == 0 ? "Ajoutez une vidéo ou une image" : n + (n > 1 ? " spots prêts" : " spot prêt"), n > 0);
+        item(3, "Textes", m.ticker.isEmpty() ? "Bandeau défilant, facultatif" : m.ticker, true);
+        item(4, "Spots", n == 0 ? "Vidéos ou images, facultatif" : n + (n > 1 ? " spots prêts" : " spot prêt"), true);
         item(5, "Où diffuser", Store.endpoint().isEmpty() ? "Collez la clé de diffusion " + Store.DEST[Store.dest] : Store.DEST[Store.dest] + ", " + (Store.portrait ? "vertical" : "horizontal") + ", qualité " + Ctl_low(Engine.QUALITY[Store.quality]), !Store.endpoint().isEmpty());
         item(6, "Qui tient le score ?", Store.duo ? "On est deux : le 2e téléphone s'en charge" : "Je gère seul sur ce téléphone", true);
     }

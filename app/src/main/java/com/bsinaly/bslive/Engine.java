@@ -16,7 +16,6 @@ import com.pedro.encoder.input.sources.video.Camera2Source;
 import com.pedro.encoder.input.video.CameraHelper;
 import com.pedro.library.base.recording.RecordController;
 import com.pedro.library.generic.GenericStream;
-import com.pedro.library.util.BitrateAdapter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -36,7 +35,7 @@ final class Engine implements ConnectChecker {
 
     private final Context cx; private GenericStream s; private Camera2Source cam; MixMic mic; private Compositor comp;
     volatile int status = IDLE; volatile String error = ""; volatile long since; volatile int kbps;
-    private boolean everLive; private String url = ""; private BitrateAdapter adapt; private int maxRate;
+    private boolean everLive; private String url = ""; private int maxRate, rate, calm, tight; static javax.net.ssl.TrustManager trust;
     boolean portrait; int width, height; boolean torch;
     private File recFile; volatile long recSince; private PowerManager.WakeLock wake;
     private SpotPlayer player; private final ArrayDeque<String> queue = new ArrayDeque<>(); private Runnable imageEnd;
@@ -61,7 +60,7 @@ final class Engine implements ConnectChecker {
                 catch (IllegalArgumentException e) { err = "" + e.getMessage(); App.log("video", e); }
             }
             if (err != null) { close(); return "Cette caméra ne peut pas être utilisée (" + err + ")."; }
-            adapt = new BitrateAdapter(b -> { if (s != null && s.isStreaming()) s.setVideoBitrateOnFly(b); }); adapt.setMaxBitrate(maxRate);
+            rate = maxRate;
             return null;
         } catch (Throwable e) { App.log("prepare", e); close(); return "La caméra n'a pas pu s'ouvrir. Fermez les autres applications qui l'utilisent."; }
     }
@@ -95,7 +94,7 @@ final class Engine implements ConnectChecker {
     boolean live(String endpoint) {
         if (s == null || s.isStreaming()) return false;
         url = endpoint; error = ""; everLive = false; status = CONNECTING;
-        s.getStreamClient().setReTries(3); hold(true);
+        s.getStreamClient().setReTries(3); if (trust != null) s.getStreamClient().addCertificates(trust); rate = maxRate; calm = tight = 0; hold(true);
         boolean fresh = !s.getGlInterface().isRunning();
         try { s.startStream(url); if (fresh) dress(); } catch (Throwable e) { App.log("direct", e); fail("Le direct n'a pas pu démarrer sur ce téléphone. Essayez une qualité plus basse."); return false; }
         App.changed(); return true;
@@ -122,7 +121,15 @@ final class Engine implements ConnectChecker {
     @Override public void onAuthSuccess() { }
     @Override public void onNewBitrate(long b) {
         kbps = (int) (b / 1000);
-        App.ui.post(() -> { if (s != null && s.isStreaming() && adapt != null) adapt.adaptBitrate(b, s.getStreamClient().hasCongestion()); });
+        App.ui.post(this::pace);
+    }
+
+    /** Baisse le débit seulement quand l'envoi s'accumule, et le remonte dès que le réseau respire. */
+    private void pace() {
+        if (s == null || !s.isStreaming()) return; int old = rate;
+        if (s.getStreamClient().hasCongestion()) { calm = 0; if (++tight >= 2) { tight = 0; rate = Math.max(300000, rate * 7 / 10); } }
+        else { tight = 0; if (++calm >= 6 && rate < maxRate) { calm = 0; rate = Math.min(maxRate, rate * 12 / 10); } }
+        if (rate != old) s.setVideoBitrateOnFly(rate);
     }
 
     // — enregistrement —

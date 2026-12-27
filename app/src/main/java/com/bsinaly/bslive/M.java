@@ -10,10 +10,10 @@ public class M {
         public volatile String name = "", abbr = "", logo = "";
         public volatile int color;
         public volatile int score;
-        Team(String n, String a, int c) { name = n; abbr = a; color = c; }
-        public String full() { return name.isEmpty() ? "ÉQUIPE" : name; }
+        private final String def; Team(String d, int c) { def = d; color = c; }
+        public String full() { return name.isEmpty() ? "Équipe " + def : name; }
         public String tag() {
-            if (!abbr.isEmpty()) return abbr;
+            if (!abbr.isEmpty()) return abbr; if (name.isEmpty()) return def;
             String s = full().replaceAll("[^\\p{L}\\p{N}]", "");
             return (s.length() > 3 ? s.substring(0, 3) : s).toUpperCase();
         }
@@ -44,7 +44,7 @@ public class M {
     public volatile int logoSize = 100;
     public volatile boolean showLogo = true, showName = true, showBadge = true;
     // match
-    public final Team[] t = {new Team("", "", 0xFFF07F13), new Team("", "", 0xFF1769C2)};
+    public final Team[] t = {new Team("A", 0xFFF07F13), new Team("B", 0xFF1769C2)};
     public volatile String comp = "", venue = "", when = "";
     public volatile int half = 45, added = 0, period = 0;
     public volatile long clockBase = 0, clockStart = 0; // clockStart = 0 : chrono arrêté

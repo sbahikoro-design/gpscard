@@ -24,7 +24,9 @@ final class SpotPlayer {
             mp.setOnVideoSizeChangedListener((p, w, h) -> { if (w > 0 && h > 0) { comp.spotW = w; comp.spotH = h; } });
             mp.setOnPreparedListener(p -> {
                 if (!on) return;
-                mic.spotStart(); p.start(); comp.spotOn = true;
+                Runnable show = () -> { if (on) comp.spotOn = true; }; // attendre la première image évite un écran noir
+                p.setOnInfoListener((q, what, x) -> { if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) show.run(); return false; }); App.ui.postDelayed(show, 1500);
+                mic.spotStart(); p.start();
                 new Thread(() -> sound(uri), "son-spot").start();
             });
             mp.setOnCompletionListener(p -> finish());

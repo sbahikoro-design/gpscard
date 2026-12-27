@@ -51,15 +51,15 @@ public class StudioActivity extends Activity {
             public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { en.previewOff(); return true; } public void onSurfaceTextureUpdated(SurfaceTexture s) { }
         });
         tv.setOnTouchListener((v, e) -> { if (en.cam() == null) return true; try { if (e.getPointerCount() > 1) en.cam().setZoom(e, .1f); else if (e.getAction() == MotionEvent.ACTION_UP) { v.performClick(); en.cam().tapToFocus(v, e); } } catch (RuntimeException x) { App.log("zoom", x); } return true; });
-        chip = Ui.text(this, "", 14, Draw.B7, Ui.WHITE); chip.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5)); stageBox.addView(chip, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+        chip = Ui.text(this, "", 14, Draw.B7, Ui.WHITE); chip.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5)); chip.setSingleLine();
         note = Ui.text(this, "", 15, Draw.B7, Ui.INK); note.setBackground(Ui.box(this, Ui.YEL, 10)); note.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10)); note.setVisibility(View.GONE); note.setOnClickListener(v -> { en.error = ""; sync(); }); stageBox.addView(note, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        left.addView(stageBox, Ui.lp(-1, 0, 1));
-        LinearLayout bar = Ui.row(this); liveB = Ui.button(this, "", Ui.RED, Ui.WHITE, v -> live()); liveB.setTypeface(Draw.C8); liveB.setTextSize(19); bar.addView(liveB, Ui.lp(0, -2, 2.1f));
+        left.addView(stageBox, Ui.lp(-1, 0, 1)); LinearLayout.LayoutParams cl = Ui.lp(-2, -2, 0); cl.topMargin = Ui.dp(this, 5); left.addView(chip, cl);
+        LinearLayout bar = Ui.row(this); liveB = Ui.button(this, "", Ui.RED, Ui.WHITE, v -> live()); liveB.setTypeface(Draw.C8); liveB.setTextSize(18); liveB.setSingleLine(); liveB.setPadding(0, 0, 0, 0); bar.addView(liveB, Ui.lp(0, -2, 2.7f));
         recB = small("Filmer", v -> { if (en.recording()) en.unrecord(); else if (!en.record()) App.toast("L'enregistrement n'a pas démarré"); }); bar.addView(recB, Ui.part(this, 6));
         muteB = small("Micro", v -> { if (en.mic != null) { en.mic.muted = !en.mic.muted; sync(); } }); bar.addView(muteB, Ui.part(this, 6));
         bar.addView(small("Caméra", v -> en.flip()), Ui.part(this, 6)); bar.addView(small("Lampe", v -> en.torch()), Ui.part(this, 6));
         if (!tall) { wideB = small("Grand", v -> { boolean o = panel.getVisibility() == View.VISIBLE; panel.setVisibility(o ? View.GONE : View.VISIBLE); wideB.setText(o ? "Réduire" : "Grand"); }); bar.addView(wideB, Ui.part(this, 6)); }
-        left.addView(bar, Ui.wide(this, 8));
+        left.addView(bar, Ui.wide(this, 5));
         panel = Ui.col(this); panel.setPadding(tall ? p : 0, tall ? 0 : p, p, p); LinearLayout tabs = Ui.choice(this, new String[]{"Score", "Textes", "Affiches", "Spots"}, 0, true, i -> { tab = i; key = ""; sync(); scroll.scrollTo(0, 0); }); panel.addView(tabs, Ui.lp(-1, -2, 0));
         scroll = new ScrollView(this); scroll.setVerticalFadingEdgeEnabled(true); body = Ui.col(this); scroll.addView(body); LinearLayout.LayoutParams q = Ui.lp(-1, 0, 1); q.topMargin = p; panel.addView(scroll, q);
         root.addView(left, tall ? Ui.lp(-1, 0, 1.12f) : Ui.lp(0, -1, 1)); int pw = Math.min(Ui.dp(this, 330), Math.round(Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels) * .4f)); root.addView(panel, tall ? Ui.lp(-1, 0, 1) : Ui.lp(pw, -1, 0)); setContentView(root);

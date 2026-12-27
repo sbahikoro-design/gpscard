@@ -83,7 +83,12 @@ final class Engine implements ConnectChecker {
     void previewSize(int w, int h) { if (s != null && s.isOnPreview()) s.getGlInterface().setPreviewResolution(w, h); }
     void previewOff() { if (s != null && s.isOnPreview()) { if (!busy()) stopSpot(); s.stopPreview(); torch = false; } }
     /** Suit le sens réel du téléphone (paysage normal ou inversé). */
-    void turn() { if (s == null) return; int o = CameraHelper.getCameraOrientation(cx); s.setOrientation(o == 0 ? 270 : o - 90); }
+    int side = 0; private int shown = -1; // sens de l'écran donné par le studio : 0 à 3
+    void turn() {
+        if (s == null) return; shown = side; int o = side == 0 ? 0 : side == 1 ? 270 : side == 2 ? 180 : 90; s.setOrientation(o);
+        android.util.Log.i("BSTEST", "sens ecran=" + side + " appli=" + CameraHelper.getCameraOrientation(cx) + " image=" + o);
+    }
+    void side(int r) { side = r; if (s != null && shown != r) turn(); }
     void close() {
         stopSpot();
         if (s != null) try { s.release(); } catch (Throwable e) { App.log("fermeture", e); }

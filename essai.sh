@@ -6,7 +6,7 @@ adb logcat -c; adb logcat -G 8M
 openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/k.pem -out /tmp/c.pem -days 2 -subj "/CN=10.0.2.2" -addext "subjectAltName=IP:10.0.2.2" 2>/dev/null; cat /tmp/k.pem /tmp/c.pem > /tmp/kc.pem
 sudo apt-get install -yq socat > /dev/null 2>&1; (socat openssl-listen:1936,reuseaddr,fork,cert=/tmp/kc.pem,verify=0 tcp:127.0.0.1:1937 > essai/tls.log 2>&1) &
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put global hide_error_dialogs 1; adb shell settings put system accelerometer_rotation 1
-(adb logcat -s BSTEST:I | while read -r l; do case "$l" in *TOURNER*) adb emu rotate < /dev/null;; *REDRESSER*) for i in 1 2 3; do adb emu rotate < /dev/null; done;; esac; done) > /dev/null 2>&1 &
+(adb logcat -s BSTEST:I | while read -r l; do case "$l" in *TOURNER*) adb emu rotate < /dev/null;; *RETOURNER*) adb emu rotate < /dev/null; sleep 1; adb emu rotate < /dev/null;; *REDRESSER*) adb emu rotate < /dev/null;; esac; done) > /dev/null 2>&1 &
 gradle installDebug installDebugAndroidTest --no-daemon > essai/installation.log 2>&1 || { tail -40 essai/installation.log; exit 1; }
 adb shell am instrument -w com.bsinaly.bslive.test/androidx.test.runner.AndroidJUnitRunner | tee essai/test.log
 adb logcat -d > essai/logcat.txt; adb pull /sdcard/Android/data/com.bsinaly.bslive/files/essai essai/ecrans

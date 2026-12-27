@@ -28,7 +28,7 @@ public class StudioActivity extends Activity {
     private Engine en; private boolean tall; private TextureView tv; private FrameLayout stageBox; private LinearLayout panel, body; private ScrollView scroll; private TextView chip, note; private Button liveB, recB, muteB, wideB;
     private int tab = 0; private boolean mine; private final M m = App.m; private TextView clk; private String key = ""; private boolean permAsked;
     private final Runnable watch = this::sync, tick = new Runnable() { @Override public void run() { beat(); App.ui.postDelayed(this, 250); } };
-    private final DisplayManager.DisplayListener turned = new DisplayManager.DisplayListener() { public void onDisplayAdded(int i) { } public void onDisplayRemoved(int i) { } public void onDisplayChanged(int i) { if (en != null) en.turn(); } };
+    private final DisplayManager.DisplayListener turned = new DisplayManager.DisplayListener() { public void onDisplayAdded(int i) { } public void onDisplayRemoved(int i) { } public void onDisplayChanged(int i) { look(); } };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); en = Engine.get(this); tall = en.busy() ? en.portrait : Store.portrait;
@@ -80,7 +80,7 @@ public class StudioActivity extends Activity {
             if (!permAsked) { permAsked = true; requestPermissions(need.toArray(new String[0]), 5); } else { en.error = "BS LIVE a besoin de la caméra et du micro. Autorisez-les dans les réglages du téléphone."; sync(); } return;
         }
         if (!en.ready() || (!en.busy() && en.portrait != tall)) { String e = en.prepare(tall, Store.quality); if (e != null) { en.error = e; sync(); return; } }
-        en.preview(tv); sync();
+        look(); en.preview(tv); sync();
     }
     private boolean started; private boolean getLifecycleReady() { return started; }
     @Override protected void onResume() { super.onResume(); started = true; open(); }
@@ -96,7 +96,9 @@ public class StudioActivity extends Activity {
 
     // — rafraîchissement —
     private static String dur(long from) { long s = (SystemClock.elapsedRealtime() - from) / 1000; return s >= 3600 ? s / 3600 + " h " + String.format("%02d", s / 60 % 60) : M.mmss(s * 1000); }
+    @SuppressWarnings("deprecation") private void look() { if (en != null) en.side(getWindowManager().getDefaultDisplay().getRotation()); }
     private void beat() {
+        look();
         if (clk != null) clk.setText(m.clock(System.currentTimeMillis()));
         String t; int bg = 0xCC10141B; int st = en.status;
         if (st == Engine.LIVE) { t = "EN DIRECT  " + dur(en.since) + (en.kbps > 0 ? "   " + String.format(java.util.Locale.FRANCE, "%.1f Mb/s", en.kbps / 1000f) : ""); bg = Ui.RED; } else if (st == Engine.RETRY) { t = "Réseau coupé, reconnexion…"; bg = 0xFFB26A00; } else if (st == Engine.CONNECTING) t = "Connexion…"; else t = "Hors direct";

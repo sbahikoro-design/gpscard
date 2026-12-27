@@ -69,7 +69,7 @@ final class Engine implements ConnectChecker {
         // image figée (appel, autre application) : on rouvre la caméra
         if (comp != null && (busy() || s.isOnPreview()) && comp.lastFrame > 0 && now - comp.lastFrame > 4000 && now - lastFix > 6000) {
             lastFix = now; Camera2Source c = new Camera2Source(cx);
-            try { s.changeVideoSource(c); cam = c; torch = false; shown = -1; turn(); fixes++; android.util.Log.i("BSTEST", "camera relancee"); } catch (Throwable e) { App.log("camera", e); }
+            try { s.changeVideoSource(c); cam = c; if (!c.isRunning()) c.start(s.getGlInterface().getSurfaceTexture()); torch = false; shown = -1; turn(); fixes++; android.util.Log.i("BSTEST", "camera relancee"); } catch (Throwable e) { App.log("camera", e); }
         }
         // direct qui n'envoie plus rien sans que la coupure soit signalée
         if (status == LIVE && lastBits > 0 && now - lastBits > 10000) { lastBits = now; kbps = 0; if (s.getStreamClient().reTry(500, "gel")) { status = RETRY; App.changed(); } }

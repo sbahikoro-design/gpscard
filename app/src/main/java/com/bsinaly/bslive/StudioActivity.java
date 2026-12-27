@@ -48,7 +48,7 @@ public class StudioActivity extends Activity {
         tv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             public void onSurfaceTextureAvailable(SurfaceTexture s, int w, int h) { open(); }
             public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) { en.previewSize(w, h); }
-            public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { en.previewOff(); return true; } public void onSurfaceTextureUpdated(SurfaceTexture s) { }
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { if (en.owned(StudioActivity.this)) en.previewOff(); return true; } public void onSurfaceTextureUpdated(SurfaceTexture s) { }
         });
         tv.setOnTouchListener((v, e) -> { if (en.cam() == null) return true; try { if (e.getPointerCount() > 1) en.cam().setZoom(e, .1f); else if (e.getAction() == MotionEvent.ACTION_UP) { v.performClick(); en.cam().tapToFocus(v, e); } } catch (RuntimeException x) { App.log("zoom", x); } return true; });
         chip = Ui.text(this, "", 14, Draw.B7, Ui.WHITE); chip.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5)); chip.setSingleLine();
@@ -67,8 +67,8 @@ public class StudioActivity extends Activity {
     private Button small(String s, View.OnClickListener l) { Button b = Ui.button(this, s, Ui.DARK2, Ui.WHITE, l); b.setTextSize(13.5f); b.setPadding(0, 0, 0, 0); b.setSingleLine(); return b; }
 
     @Override protected void onStart() { super.onStart(); App.watchers.add(watch); App.ui.post(tick); getSystemService(DisplayManager.class).registerDisplayListener(turned, App.ui); if (Store.duo) Relay.start(); key = ""; sync(); open(); }
-    @Override protected void onStop() { super.onStop(); App.watchers.remove(watch); App.ui.removeCallbacks(tick); getSystemService(DisplayManager.class).unregisterDisplayListener(turned); en.previewOff(); }
-    @Override protected void onDestroy() { super.onDestroy(); if (isFinishing() && !en.busy()) en.close(); }
+    @Override protected void onStop() { super.onStop(); App.watchers.remove(watch); App.ui.removeCallbacks(tick); getSystemService(DisplayManager.class).unregisterDisplayListener(turned); if (en.owned(this)) en.previewOff(); }
+    @Override protected void onDestroy() { super.onDestroy(); if (isFinishing() && en.owned(this) && !en.busy()) en.close(); }
     @Override public void onBackPressed() {
         if (en.busy()) Ui.ask(this, "Quitter le studio ?", "Le direct ou l'enregistrement en cours sera arrêté.", "Arrêter et quitter", () -> { en.unrecord(); en.unlive(); finish(); }); else super.onBackPressed();
     }
@@ -79,12 +79,12 @@ public class StudioActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
             if (!permAsked) { permAsked = true; requestPermissions(need.toArray(new String[0]), 5); } else { en.error = "BS LIVE a besoin de la caméra et du micro. Autorisez-les dans les réglages du téléphone."; sync(); } return;
         }
-        if (!en.ready() || (!en.busy() && en.portrait != tall)) { String e = en.prepare(tall, Store.quality); if (e != null) { en.error = e; sync(); return; } }
+        en.claim(this); if (!en.ready() || (!en.busy() && (en.portrait != tall || en.prepared != Store.quality))) { String e = en.prepare(tall, Store.quality); if (e != null) { en.error = e; sync(); return; } }
         look(); en.preview(tv); sync();
     }
     private boolean started; private boolean getLifecycleReady() { return started; }
-    @Override protected void onResume() { super.onResume(); started = true; open(); }
-    @Override protected void onPause() { super.onPause(); started = false; }
+    @Override protected void onResume() { super.onResume(); if (!en.busy() && tall != Store.portrait) { recreate(); return; } started = true; open(); }
+    @Override protected void onPause() { super.onPause(); started = false; if (isFinishing() && en.owned(this) && !en.busy()) en.close(); }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { open(); }
 
     private void live() {
@@ -96,7 +96,7 @@ public class StudioActivity extends Activity {
 
     // — rafraîchissement —
     private static String dur(long from) { long s = (SystemClock.elapsedRealtime() - from) / 1000; return s >= 3600 ? s / 3600 + " h " + String.format("%02d", s / 60 % 60) : M.mmss(s * 1000); }
-    @SuppressWarnings("deprecation") private void look() { if (en != null) en.side(getWindowManager().getDefaultDisplay().getRotation()); }
+    @SuppressWarnings("deprecation") private void look() { if (en != null && en.owned(this)) en.side(getWindowManager().getDefaultDisplay().getRotation()); }
     private void beat() {
         look();
         if (clk != null) clk.setText(m.clock(System.currentTimeMillis()));

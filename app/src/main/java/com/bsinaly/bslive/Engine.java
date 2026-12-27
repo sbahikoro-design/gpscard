@@ -44,12 +44,16 @@ final class Engine implements ConnectChecker {
     private Engine(Context c) { cx = c; }
     boolean busy() { return s != null && (s.isStreaming() || s.isRecording()); }
     boolean recording() { return s != null && s.isRecording(); }
+    /** Un seul écran tient la caméra : un ancien studio qui se ferme en retard ne coupe pas le nouveau. */
+    private Object owner; int prepared = -1;
+    void claim(Object a) { if (owner != a) { previewOff(); owner = a; } }
+    boolean owned(Object a) { return owner == a; }
     boolean ready() { return s != null; }
 
     /** Prépare caméra et encodeurs. Renvoie un message d'erreur, ou null. */
     String prepare(boolean tall, int quality) {
         if (busy()) return null;
-        close(); portrait = tall;
+        close(); portrait = tall; prepared = quality;
         try {
             cam = new Camera2Source(cx); mic = new MixMic();
             s = new GenericStream(cx, this, cam, mic);

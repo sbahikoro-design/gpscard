@@ -65,7 +65,7 @@ final class Engine implements ConnectChecker {
     volatile String warn = ""; private long lastBits, lastFix, hotSince; private int fixes; private boolean watching;
     private final Runnable guard = new Runnable() { @Override public void run() { if (s == null) { watching = false; return; } try { check(); } catch (Throwable e) { App.log("surveillance", e); } App.ui.postDelayed(this, 700); } };
     private void check() {
-        long now = SystemClock.elapsedRealtime(); if (App.m.expire(System.currentTimeMillis())) App.changed();
+        long now = SystemClock.elapsedRealtime(); if (App.m.expire(System.currentTimeMillis())) App.changed(); Cams.watch(App.m.showPoster || !App.m.playing.isEmpty());
         // image figée (appel, autre application) : on rouvre la caméra
         if (comp != null && (busy() || s.isOnPreview()) && comp.lastFrame > 0 && now - comp.lastFrame > 4000 && now - lastFix > 6000) {
             lastFix = now; Camera2Source c = new Camera2Source(cx);
@@ -79,6 +79,7 @@ final class Engine implements ConnectChecker {
         int b = battery(); String w = hot >= 3 ? "Téléphone chaud, mettez-le à l'ombre" : b > 0 && b <= 15 && !charging() ? "Batterie " + b + " %, branchez" : mic != null && busy() && mic.broken ? "Micro occupé par une autre appli" : ""; warn = w;
     }
     long lastFrame() { return comp == null ? 0 : comp.lastFrame; } int repaired() { return fixes; }
+    android.view.Surface slot(int i) { Compositor c = comp; return c == null || s == null ? null : c.slot(i); }
     boolean ready() { return s != null; }
 
     /** Prépare caméra et encodeurs. Renvoie un message d'erreur, ou null. */
@@ -99,7 +100,8 @@ final class Engine implements ConnectChecker {
             return null;
         } catch (Throwable e) { App.log("prepare", e); close(); return "La caméra n'a pas pu s'ouvrir. Fermez les autres applications qui l'utilisent."; }
     }
-    private Size pick(int h) {
+    private Size pick(int h) { return pick(cam, h); }
+    static Size pick(Camera2Source cam, int h) {
         Size best = null;
         for (Size z : cam.getCameraResolutions(CameraHelper.Facing.BACK)) {
             if (Math.abs(z.getWidth() / (float) z.getHeight() - 16 / 9f) > .03f || z.getWidth() % 2 != 0 || z.getHeight() % 2 != 0) continue;

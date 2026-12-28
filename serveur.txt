@@ -1,0 +1,3 @@
+# Adresse du serveur de licences BS LIVE (application web Apps Script), seule sur sa ligne.
+# Toutes les applis installées la lisent ici : la changer ne demande pas de nouvel APK.
+# Tant qu'aucune adresse n'est inscrite, l'appli reste ouverte sans code.

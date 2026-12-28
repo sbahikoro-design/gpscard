@@ -17,7 +17,8 @@ final class MixMic extends AudioSource {
     static final int RATE = 44100, N = 1024;
     private final ArrayBlockingQueue<short[]> spot = new ArrayBlockingQueue<>(24);
     private volatile GetMicrophoneData out; private volatile boolean running; private Thread th;
-    volatile boolean muted, spotMode; volatile float level; volatile boolean broken;
+    interface Tap { void sound(short[] mono); }
+    volatile Tap tap; volatile boolean muted, spotMode; volatile float level; volatile boolean broken;
 
     @Override protected boolean create(int sampleRate, boolean isStereo, boolean ec, boolean ns) { return true; }
     @Override public boolean isRunning() { return running; }
@@ -58,10 +59,12 @@ final class MixMic extends AudioSource {
                 if (w > 0) SystemClock.sleep(w / 1000000); else next -= w;
             }
             byte[] o = new byte[n * 4]; int peak = 0;
-            short[] sp = spotMode ? spot.poll() : null;
+            short[] sp = spotMode ? spot.poll() : null; Cams.Cam far = spotMode || tap != null || Cams.mic.isEmpty() ? null : Cams.find(Cams.mic); short[] fv = far == null ? null : far.voice();
+            Tap tp = tap; if (tp != null && n == N) { short[] x = new short[N]; if (!muted) System.arraycopy(in, 0, x, 0, N); tp.sound(x); }
             for (int i = 0; i < n; i++) {
                 int l, r;
                 if (spotMode) { l = sp == null ? 0 : sp[2 * i]; r = sp == null ? 0 : sp[2 * i + 1]; }
+                else if (far != null) l = r = fv == null || muted || i >= fv.length ? 0 : fv[i];
                 else l = r = muted ? 0 : in[i];
                 peak = Math.max(peak, Math.abs(l));
                 o[4 * i] = (byte) l; o[4 * i + 1] = (byte) (l >> 8); o[4 * i + 2] = (byte) r; o[4 * i + 3] = (byte) (r >> 8);

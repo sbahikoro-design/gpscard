@@ -31,7 +31,7 @@ public class StudioActivity extends Activity {
     private final DisplayManager.DisplayListener turned = new DisplayManager.DisplayListener() { public void onDisplayAdded(int i) { } public void onDisplayRemoved(int i) { } public void onDisplayChanged(int i) { look(); } };
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); en = Engine.get(this); tall = en.busy() ? en.portrait : Store.portrait;
+        super.onCreate(b); en = Engine.get(this); if (!Licence.ok() && !en.busy()) { startActivity(new android.content.Intent(this, MainActivity.class)); finish(); } tall = en.busy() ? en.portrait : Store.portrait;
         setRequestedOrientation(tall ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
@@ -60,7 +60,7 @@ public class StudioActivity extends Activity {
         bar.addView(small("Caméra", v -> en.flip()), Ui.part(this, 6)); bar.addView(small("Lampe", v -> en.torch()), Ui.part(this, 6));
         if (!tall) { wideB = small("Grand", v -> { boolean o = panel.getVisibility() == View.VISIBLE; panel.setVisibility(o ? View.GONE : View.VISIBLE); wideB.setText(o ? "Réduire" : "Grand"); }); bar.addView(wideB, Ui.part(this, 6)); }
         left.addView(bar, Ui.wide(this, 5));
-        panel = Ui.col(this); panel.setPadding(tall ? p : 0, tall ? 0 : p, p, p); LinearLayout tabs = Ui.choice(this, new String[]{m.match() ? "Score" : "Direct", "Textes", "Affiches", "Spots"}, 0, true, i -> { tab = i; key = ""; sync(); scroll.scrollTo(0, 0); }); panel.addView(tabs, Ui.lp(-1, -2, 0));
+        panel = Ui.col(this); panel.setPadding(tall ? p : 0, tall ? 0 : p, p, p); LinearLayout tabs = Ui.choice(this, new String[]{m.match() ? "Score" : "Direct", "Plans", "Textes", "Affiches", "Spots"}, 0, true, i -> { tab = i; key = ""; sync(); scroll.scrollTo(0, 0); }); panel.addView(tabs, Ui.lp(-1, -2, 0));
         scroll = new ScrollView(this); scroll.setVerticalFadingEdgeEnabled(true); body = Ui.col(this); scroll.addView(body); LinearLayout.LayoutParams q = Ui.lp(-1, 0, 1); q.topMargin = p; panel.addView(scroll, q);
         root.addView(left, tall ? Ui.lp(-1, 0, 1.12f) : Ui.lp(0, -1, 1)); int pw = Math.min(Ui.dp(this, 330), Math.round(Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels) * .4f)); root.addView(panel, tall ? Ui.lp(-1, 0, 1) : Ui.lp(pw, -1, 0)); setContentView(root);
     }
@@ -92,6 +92,7 @@ public class StudioActivity extends Activity {
             if (en.leaving() || en.status != Engine.LIVE) { en.unlive(); en.unrecord(); return; }
             new android.app.AlertDialog.Builder(this).setTitle("Terminer le direct ?").setMessage("L'affiche de fin remercie vos spectateurs pendant 8 secondes, puis le direct s'arrête.").setPositiveButton("Terminer avec l'affiche", (d, w) -> en.goodbye()).setNeutralButton("Couper maintenant", (d, w) -> { en.unlive(); en.unrecord(); }).setNegativeButton("Continuer", null).show(); return;
         }
+        if (!Licence.ok()) { App.toast(Licence.reason); startActivity(new android.content.Intent(this, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)); finish(); return; }
         String u = Store.endpoint(); if (u.isEmpty()) { startActivity(new android.content.Intent(this, EditActivity.class).putExtra("s", 5)); App.toast("Collez d'abord votre clé de diffusion"); return; }
         if (!en.ready()) { open(); return; }
         // contrôle avant départ : ce qui bloque, puis ce qui mérite attention
@@ -125,11 +126,11 @@ public class StudioActivity extends Activity {
         if (en.leaving()) t = "Fin du direct dans quelques secondes…";
         if (en.recording()) t += "   Film " + dur(en.recSince);
         if (en.mic != null && en.mic.muted) t += "   Micro coupé"; if (!en.warn.isEmpty()) { t += "   " + en.warn; if (st != Engine.LIVE) bg = 0xFFB26A00; }
-        if (Store.duo) t += Relay.paired() ? "   2e téléphone relié" : "   2e téléphone absent";
+        int nc = Cams.list.size(); if (nc > 0) t += "   " + (nc + 1) + " caméras"; if (Relay.paired()) t += "   Régie reliée"; thumbs();
         chip.setText(t); chip.setBackground(Ui.box(this, bg, 8)); if (!key.equals(sign())) sync();
     }
     private String sign() {
-        StringBuilder b = new StringBuilder().append(tab).append(mine).append(m.mode).append(m.topic).append(m.theme).append(en.leaving()).append(Store.duo).append(Relay.paired()).append(m.t[0].score).append('-').append(m.t[1].score).append(m.period).append(m.clockStart > 0).append(m.added).append(m.showScore).append(m.showTicker).append(m.ticker).append(m.showTitle).append(m.line1).append(m.line2).append(m.showPoster).append(m.posterStyle).append(m.posterKind).append(m.countdownTo > System.currentTimeMillis()).append(m.playing).append(m.spots.size());
+        StringBuilder b = new StringBuilder().append(tab).append(mine).append(m.mode).append(m.topic).append(m.theme).append(en.leaving()).append(Store.duo).append(Relay.paired()).append(m.t[0].score).append('-').append(m.t[1].score).append(m.period).append(m.clockStart > 0).append(m.added).append(m.showScore).append(m.showTicker).append(m.ticker).append(m.showTitle).append(m.line1).append(m.line2).append(m.showPoster).append(m.posterStyle).append(m.posterKind).append(m.countdownTo > System.currentTimeMillis()).append(m.playing).append(m.spots.size()).append(Cams.main).append(Cams.two).append(Cams.mic).append(Cams.layout).append(Cams.auto).append(inviting); for (Cams.Cam c : Cams.list) b.append(c.id).append(c.name).append(c.seen);
         for (M.Team t : m.t) b.append(t.name).append(t.abbr).append(t.color); for (M.Person x : m.people) b.append(x.name).append(x.role); return b.toString();
     }
     private void sync() {
@@ -138,7 +139,7 @@ public class StudioActivity extends Activity {
         boolean r = en.recording(); recB.setText(r ? "Stop film" : "Filmer"); Ui.paint(recB, r ? Ui.YEL : Ui.DARK2, r ? Ui.INK : Ui.WHITE, 10); boolean mu = en.mic != null && en.mic.muted; muteB.setText(mu ? "Muet" : "Micro"); Ui.paint(muteB, mu ? Ui.YEL : Ui.DARK2, mu ? Ui.INK : Ui.WHITE, 10);
         note.setText(en.error); note.setVisibility(en.error.isEmpty() ? View.GONE : View.VISIBLE);
         String s = sign(); if (s.equals(key)) return; key = s; int y = scroll.getScrollY(); body.removeAllViews(); clk = null;
-        if (tab == 0) { if (m.match()) score(); else show(); } else if (tab == 1) texts(); else if (tab == 2) posters(); else spots();
+        if (tab == 0) { if (m.match()) score(); else show(); } else if (tab == 1) plans(); else if (tab == 2) texts(); else if (tab == 3) posters(); else spots();
         scroll.post(() -> scroll.scrollTo(0, y));
     }
     private void add(View v, int top) { body.addView(v, Ui.wide(this, top)); }
@@ -148,7 +149,7 @@ public class StudioActivity extends Activity {
 
     /** Conduite d'une émission ou d'un événement : quatre grandes scènes, puis les personnes à présenter. */
     private void show() {
-        if (Store.duo) { add(label(Relay.paired() ? "Le 2e téléphone vous aide" : "2e téléphone absent"), 0); }
+        if (Relay.paired()) add(label("Un autre téléphone vous aide"), 0);
         int cur = m.showPoster ? (m.posterKind == 0 ? 0 : m.posterKind == 1 ? 2 : 3) : m.playing.isEmpty() ? 1 : -1; String[] n = {"Bientôt", "Caméra", "Pause", "Fin"}, h = {"Affiche d'attente", "On vous voit", "On revient", "Merci, au revoir"};
         for (int i = 0; i < 2; i++) { LinearLayout r = Ui.row(this); for (int j = 0; j < 2; j++) { int k = i * 2 + j; boolean on = k == cur; LinearLayout c = Ui.col(this); int p = Ui.dp(this, 12); c.setPadding(p, p, p, p); c.setMinimumHeight(Ui.dp(this, 74)); c.setGravity(Gravity.CENTER_VERTICAL); Ui.paint(c, on ? Ui.YEL : Ui.DARK2, 0, 12); c.setSelected(on);
             c.addView(Ui.text(this, n[k], 25, Draw.C8, on ? Ui.INK : Ui.WHITE)); c.addView(Ui.text(this, h[k], 14, Draw.B5, on ? Ui.INK : 0xFFD5DCE4)); c.setOnClickListener(v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); Ctl.run("scene", "n", k); }); r.addView(c, Ui.part(this, j * 8)); } add(r, i == 0 ? 0 : 8); }
@@ -160,10 +161,10 @@ public class StudioActivity extends Activity {
         add(sw("Masquer le bandeau", "Afficher le bandeau", m.showTicker, v -> { if (m.ticker.isEmpty()) Ui.prompt(this, "Bandeau défilant", new String[]{"Votre message"}, new String[]{""}, true, "Afficher", "Annuler", a -> Ctl.run("ticker", "text", a[0], "on", true)); else Ctl.run("ticker", "on", !m.showTicker); }), 6);
     }
     private void score() {
-        if (Store.duo && !mine) {
-            TextView t = Ui.text(this, Relay.paired() ? "Le 2e téléphone tient le score" : "En attente du 2e téléphone", 22, Draw.C8, Ui.WHITE); add(t, 6);
+        if (Store.duo && !mine && Relay.paired()) {
+            TextView t = Ui.text(this, Relay.paired() ? "L'autre téléphone tient le score" : "", 22, Draw.C8, Ui.WHITE); add(t, 6);
             TextView s = Ui.text(this, m.t[0].tag() + " " + m.t[0].score + " – " + m.t[1].score + " " + m.t[1].tag(), 40, Draw.C8, Ui.YEL); add(s, 6); clk = Ui.text(this, "", 28, Draw.C8, Ui.WHITE); add(clk, 2);
-            add(b("Je reprends la main", v -> { mine = true; sync(); }), 12); if (!Relay.paired()) EditActivity.pair(this, body); return;
+            add(b("Je reprends la main", v -> { mine = true; sync(); }), 12); return;
         }
         LinearLayout r = Ui.row(this);
         for (int i = 0; i < 2; i++) {
@@ -179,8 +180,32 @@ public class StudioActivity extends Activity {
         add(label("Temps additionnel"), 14); LinearLayout ad = Ui.row(this); for (int i = 0; i <= 5; i++) { int k = i; Button x = b(i == 0 ? "0" : "+" + i, v -> Ctl.run("added", "n", k)); if (m.added == i) Ui.paint(x, Ui.WHITE, Ui.INK, 10); ad.addView(x, Ui.part(this, i == 0 ? 0 : 4)); } add(ad, 6);
         add(label("Cartons"), 14); for (int i = 0; i < 2; i++) { int k = i; LinearLayout l = Ui.row(this); for (int q = 0; q < 2; q++) { boolean red = q == 1; Button x = Ui.button(this, (red ? "Rouge " : "Jaune ") + m.t[i].tag(), red ? Ui.RED : Ui.YEL, red ? Ui.WHITE : Ui.INK, v -> Ui.prompt(this, "Quel joueur ?", new String[]{"Nom du joueur (facultatif)"}, new String[]{""}, false, "Afficher le carton", "Annuler", a -> Ctl.run("card", "t", k, "red", red, "p", a[0]))); l.addView(x, Ui.part(this, q * 6)); } add(l, 6); }
         add(sw("Masquer le score", "Afficher le score", m.showScore, v -> Ctl.run("score", "on", !m.showScore)), 14);
-        if (Store.duo) add(b("Rendre la main au 2e téléphone", v -> { mine = false; sync(); }), 8);
+        if (Relay.paired()) add(b("Rendre la main à l'autre téléphone", v -> { mine = false; sync(); }), 8);
     }
+    // — plans : toutes les caméras, l'image à l'antenne, la disposition et le son —
+    private boolean inviting; private final java.util.HashMap<String, android.widget.ImageView> views = new java.util.HashMap<>(); private int beats;
+    private void thumbs() {
+        if (Cams.main.isEmpty() && Cams.layout == 0 && !m.showPoster && m.playing.isEmpty() && tv.isAvailable() && beats++ % 3 == 0 && (tab == 1 || Relay.paired())) { android.graphics.Bitmap x = tv.getBitmap(tall ? 144 : 256, tall ? 256 : 144); if (x != null) Cams.local = x; }
+        if (tab == 1) for (java.util.Map.Entry<String, android.widget.ImageView> e : views.entrySet()) { Cams.Cam c = Cams.find(e.getKey()); android.graphics.Bitmap x = c == null ? Cams.local : c.thumb; if (x != null) e.getValue().setImageBitmap(x); }
+    }
+    private void plans() {
+        views.clear(); List<String> id = new ArrayList<>(), nm = new ArrayList<>(); id.add(""); nm.add("Ce téléphone"); for (Cams.Cam c : Cams.list) { id.add(c.id); nm.add(c.name); } int n = id.size(); LinearLayout r = null;
+        for (int i = 0; i < n + (n <= Cams.MAX ? 1 : 0); i++) {
+            if (i % 2 == 0) { r = Ui.row(this); add(r, i == 0 ? 0 : 8); } FrameLayout f = new FrameLayout(this); int q = Ui.dp(this, 4); f.setPadding(q, q, q, q);
+            if (i == n) { f.setBackground(Ui.box(this, Ui.DARK2, 12)); TextView t = Ui.text(this, "+ Ajouter\nune caméra", 18, Draw.C8, Ui.WHITE); t.setGravity(Gravity.CENTER); f.addView(t, -1, Ui.dp(this, 84)); f.setOnClickListener(v -> { inviting = !inviting; if (!Store.duo) { Store.duo = true; App.changed(); } Relay.start(); sync(); }); }
+            else { String k = id.get(i); boolean on = k.equals(Cams.main), two = Cams.layout > 0 && k.equals(Cams.two); f.setBackground(Ui.box(this, on ? Ui.RED : two ? Ui.YEL : Ui.DARK2, 12)); android.widget.ImageView im = new android.widget.ImageView(this); im.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP); im.setBackgroundColor(0xFF000000); f.addView(im, -1, Ui.dp(this, 84)); views.put(k, im);
+                TextView t = Ui.text(this, nm.get(i), 14, Draw.B7, on || !two ? Ui.WHITE : Ui.INK); t.setSingleLine(); t.setEllipsize(android.text.TextUtils.TruncateAt.END); t.setBackground(Ui.box(this, on ? Ui.RED : two ? Ui.YEL : 0xCC10141B, 6)); t.setPadding(q * 2, q / 2, q * 2, q / 2); f.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START)); f.setContentDescription("Mettre à l'antenne : " + nm.get(i)); f.setOnClickListener(v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); Ctl.run("cam", "id", k); }); }
+            r.addView(f, Ui.part(this, i % 2 * 8)); if (i == n + (n <= Cams.MAX ? 0 : -1) && i % 2 == 0) r.addView(new View(this), Ui.part(this, 8));
+        }
+        if (inviting && n <= Cams.MAX) EditActivity.pair(this, body);
+        if (n > 1) {
+            add(label("Disposition"), 14); add(Ui.choice(this, new String[]{"Plein", "Incrusté", "Moitié"}, Cams.layout, true, i -> Ctl.run("plan", "n", i)), 6);
+            if (Cams.layout > 0 && n > 2) { add(label("Deuxième image"), 12); pick(id, nm, Cams.two, Cams.main, "cam2"); }
+            add(label("Son du direct"), 14); pick(id, nm, Cams.mic, null, "mic"); int[] s = {0, 8, 15, 30}; int at = 0; for (int i = 0; i < 4; i++) if (s[i] == Cams.auto) at = i;
+            add(label("Changer de plan tout seul"), 14); add(Ui.choice(this, new String[]{"Non", "8 s", "15 s", "30 s"}, at, true, i -> Ctl.run("auto", "n", s[i])), 6);
+        } else if (!inviting) add(Ui.text(this, "Ajoutez jusqu'à 3 téléphones pour filmer sous d'autres angles, puis touchez une image pour la passer à l'antenne.", 15, Draw.B5, 0xFFD5DCE4), 12);
+    }
+    private void pick(List<String> id, List<String> nm, String cur, String not, String cmd) { for (int i = 0; i < id.size(); i++) { String k = id.get(i); if (k.equals(not)) continue; Button x = b(nm.get(i), v -> Ctl.run(cmd, "id", k)); if (k.equals(cur)) Ui.paint(x, Ui.WHITE, Ui.INK, 10); add(x, 5); } }
     private void texts() {
         add(label("Bandeau défilant"), 4); TextView t = Ui.text(this, m.ticker.isEmpty() ? "Aucun texte" : m.ticker, 16, Draw.B5, Ui.WHITE); t.setMaxLines(3); t.setEllipsize(android.text.TextUtils.TruncateAt.END); add(t, 4);
         LinearLayout r = Ui.row(this); r.addView(b("Écrire", v -> Ui.prompt(this, "Bandeau défilant", new String[]{"Votre message"}, new String[]{m.ticker}, true, "Afficher", "Annuler", a -> Ctl.run("ticker", "text", a[0], "on", true))), Ui.part(this, 0)); r.addView(sw("Masquer", "Afficher", m.showTicker, v -> { if (m.ticker.isEmpty()) App.toast("Écrivez d'abord un message"); Ctl.run("ticker", "on", !m.showTicker); }), Ui.part(this, 6)); add(r, 8);

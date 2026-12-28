@@ -12,14 +12,16 @@ import android.widget.TextView;
 /** Accueil : aperçu de l'habillage, préparation, puis entrée dans le studio. */
 public class MainActivity extends Activity {
     private LinearLayout list; private final Runnable refresh = this::fill;
-    @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); Ui.bars(this, Ui.INK, true);
+    private boolean gate;
+    @Override protected void onCreate(Bundle b) { super.onCreate(b); Ui.bars(this, Ui.INK, true); build(); }
+    private void build() {
+        gate = !Licence.ok(); if (gate) { lock(); return; }
         LinearLayout root = Ui.col(this); root.setBackgroundColor(Ui.BG); root.setFitsSystemWindows(true);
         ScrollView s = new ScrollView(this); s.setBackgroundColor(Ui.BG); LinearLayout in = Ui.col(this); s.addView(in);
         LinearLayout top = Ui.col(this); top.setBackgroundColor(Ui.INK); int p = Ui.dp(this, 18); top.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 20)); in.addView(top);
         LinearLayout t = Ui.row(this); top.addView(t);
         t.addView(Ui.text(this, "BS LIVE", 40, Draw.C9, Ui.WHITE), Ui.lp(0, -2, 1));
-        t.addView(Ui.button(this, "Je suis le 2e téléphone", Ui.DARK2, Ui.WHITE, v -> startActivity(new Intent(this, RemoteActivity.class))));
+        t.addView(Ui.button(this, "Rejoindre", Ui.DARK2, Ui.WHITE, v -> startActivity(new Intent(this, RemoteActivity.class))));
         top.addView(new StageView(this, null, false, 1), Ui.wide(this, 14));
         list = Ui.col(this); list.setPadding(p, Ui.dp(this, 8), p, Ui.dp(this, 20)); in.addView(list);
         root.addView(s, Ui.lp(-1, 0, 1));
@@ -29,7 +31,19 @@ public class MainActivity extends Activity {
     }
     @Override protected void onStart() { super.onStart(); App.watchers.add(refresh); fill(); }
     @Override protected void onStop() { super.onStop(); App.watchers.remove(refresh); }
+    /** Écran de licence : un seul champ, un seul bouton. */
+    private void lock() {
+        ScrollView sv = new ScrollView(this); sv.setBackgroundColor(Ui.INK); sv.setFillViewport(true); sv.setFitsSystemWindows(true); LinearLayout c = Ui.col(this); int p = Ui.dp(this, 24); c.setPadding(p, p, p, p); c.setGravity(Gravity.CENTER_VERTICAL); sv.addView(c);
+        c.addView(Ui.text(this, "BS LIVE", 64, Draw.C9, Ui.WHITE)); c.addView(Ui.text(this, "Entrez votre code de licence", 26, Draw.C8, Ui.YEL), Ui.wide(this, 2)); c.addView(Ui.text(this, "Il a 10 chiffres et fonctionne sur ce téléphone seulement.", 16, Draw.B5, 0xFFD5DCE4), Ui.wide(this, 6));
+        android.widget.EditText e = Ui.field(this, "10 chiffres", Licence.code(), false, null); e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(14)}); e.setTypeface(Draw.C8); e.setTextSize(34); e.setGravity(Gravity.CENTER); e.setLetterSpacing(.06f); c.addView(e, Ui.wide(this, 20));
+        TextView t = Ui.text(this, Licence.reason, 16, Draw.B7, 0xFFFFB4A8); t.setMinHeight(Ui.dp(this, 26)); android.widget.Button go = Ui.button(this, "Activer", Ui.RED, Ui.WHITE, null); go.setTypeface(Draw.C8); go.setTextSize(24); go.setMinHeight(Ui.dp(this, 62));
+        go.setOnClickListener(v -> { String s = e.getText().toString().replaceAll("\\D", ""); if (s.length() != 10) { t.setText("Le code a 10 chiffres."); return; } go.setEnabled(false); go.setText("Vérification…"); Licence.activate(s, (ok, m) -> { go.setEnabled(true); go.setText("Activer"); t.setText(m); if (ok) { App.toast("Licence activée. " + Licence.left()); swap(); } }); });
+        c.addView(t, Ui.wide(this, 8)); c.addView(go, Ui.wide(this, 8)); String ct = Licence.contact(); c.addView(Ui.button(this, "Obtenir un code : " + ct, Ui.DARK2, Ui.WHITE, v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/" + ct.replaceAll("\\D", "").replaceAll("^(\\d{10})$", "225$1") + "?text=" + android.net.Uri.encode("Bonjour, je voudrais un code de licence BS LIVE.")))); } catch (RuntimeException x) { App.toast("Appelez le " + ct); } }), Ui.wide(this, 14));
+        c.addView(Ui.button(this, "Rejoindre un studio, sans licence", Ui.INK, Ui.WHITE, v -> startActivity(new Intent(this, RemoteActivity.class))), Ui.wide(this, 6)); setContentView(sv);
+    }
+    private void swap() { if (gate != !Licence.ok()) { list = null; build(); } }
     private void fill() {
+        swap(); if (gate || list == null) return; String nt = Licence.notice(); if (nt != null) new android.app.AlertDialog.Builder(this).setMessage(nt).setPositiveButton("Compris", null).show();
         list.removeAllViews(); M m = App.m; int n = m.spots.size(); boolean match = m.match(), key = !Store.endpoint().isEmpty();
         list.addView(Ui.text(this, "Quel direct faites-vous ?", 24, Draw.C8, Ui.INK), Ui.wide(this, 10));
         LinearLayout r = Ui.row(this); String[] sub = {"Émission, causerie, infos", "Score, chrono, buts", "Cérémonie, concert, fête"};
@@ -46,8 +60,9 @@ public class MainActivity extends Activity {
         item(2, match ? "Score et affiches" : "Affiches", (match ? "Tableau " + M.SCORES[m.scoreStyle] + ", affiche " : "Modèle ") + m.posters()[m.posterStyle], true);
         item(3, "Bandeau défilant", m.ticker.isEmpty() ? "Facultatif" : m.ticker, true);
         item(4, "Spots", n == 0 ? "Vidéos ou images, facultatif" : n + (n > 1 ? " spots prêts" : " spot prêt"), true);
-        item(6, "Seul ou à deux", Store.duo ? "Un 2e téléphone m'aide" : "Je gère tout sur ce téléphone", true);
+        item(6, "Équipe et caméras", Store.duo ? "Studio ouvert aux autres téléphones" : "Je suis seul sur ce téléphone", true);
         if (key) item(5, "Où diffuser", Store.DEST[Store.dest] + ", " + (Store.portrait ? "vertical" : "horizontal") + ", qualité " + Ctl_low(Engine.QUALITY[Store.quality]), true);
+        if (Licence.needed()) { TextView l = Ui.text(this, "Licence : " + Licence.left() + "\nContact : " + Licence.contact(), 15, Draw.B5, Ui.SOFT); list.addView(l, Ui.wide(this, 18)); }
     }
     private static String Ctl_low(String s) { return s.equals("Full HD") ? s : s.toLowerCase(); }
     private void item(int id, String title, String sub, boolean ok) {

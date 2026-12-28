@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /** Une page de préparation à la fois : chaîne, match, style, textes, spots, diffusion, équipe. */
 public class EditActivity extends Activity {
-    private static final String[] TITLES = {"Logo et nom", "Le match", "Score et affiches", "Bandeau et textes", "Spots", "Où diffuser", "Seul ou à deux"};
+    private static final String[] TITLES = {"Logo et nom", "Le match", "Score et affiches", "Bandeau et textes", "Spots", "Où diffuser", "Équipe et caméras"};
     private LinearLayout in; private int sec; private int pick; private final M m = App.m;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); Ui.bars(this, Ui.BG, false); sec = getIntent().getIntExtra("s", 0); if (b != null) pick = b.getInt("pick");
@@ -132,7 +132,7 @@ public class EditActivity extends Activity {
             LinearLayout c = Ui.col(this); int p = Ui.dp(this, 14); c.setPadding(p, p, p, p); c.setBackground(Ui.box(this, Ui.WHITE, 12));
             c.addView(Ui.field(this, "Nom du spot", s.name, false, t -> { s.name = t.isEmpty() ? "Spot" : t; App.changed(); })); LinearLayout l = Ui.row(this); TextView k = Ui.body(this, s.video ? "Vidéo" : "Image, " + s.seconds + " s"); l.addView(k, Ui.lp(0, -2, 1));
             if (!s.video) { l.addView(Ui.button(this, "− 5 s", Ui.BG, Ui.INK, v -> { s.seconds = Math.max(5, s.seconds - 5); k.setText("Image, " + s.seconds + " s"); App.changed(); })); LinearLayout.LayoutParams q = Ui.lp(-2, -2, 0); q.leftMargin = q.rightMargin = Ui.dp(this, 6); l.addView(Ui.button(this, "+ 5 s", Ui.BG, Ui.INK, v -> { s.seconds = Math.min(120, s.seconds + 5); k.setText("Image, " + s.seconds + " s"); App.changed(); }), q); }
-            l.addView(Ui.button(this, "Retirer", Ui.WHITE, 0xFFB01A08, v -> { if (s.id.equals(m.playing) && Engine.I != null) Engine.I.stopSpot(); m.spots.remove(s); if (!s.video) App.drop(s.uri); App.changed(); build(); })); c.addView(l, Ui.wide(this, 8)); add(c, 12);
+            l.addView(Ui.button(this, "Retirer", Ui.WHITE, 0xFFB01A08, v -> { if (s.id.equals(m.playing) && Engine.I != null) Engine.I.stopSpot(); m.spots.remove(s); App.drop(s.uri); App.changed(); build(); })); c.addView(l, Ui.wide(this, 8)); add(c, 12);
         }
     }
     private void diffuser() {
@@ -157,11 +157,11 @@ public class EditActivity extends Activity {
         add(Ui.toggle(this, "Enregistrer aussi la vidéo sur ce téléphone", Store.autoRecord, b -> { Store.autoRecord = b; App.changed(); }), 14);
     }
     private void equipe() {
-        add(Ui.choice(this, new String[]{"Je gère seul", "On est deux"}, Store.duo ? 1 : 0, false, i -> { Store.duo = i == 1; if (Store.duo) Relay.start(); else Relay.stop(); App.changed(); build(); }), 12);
+        add(Ui.choice(this, new String[]{"Je suis seul", "À plusieurs"}, Store.duo ? 1 : 0, false, i -> { Store.duo = i == 1; if (Store.duo) Relay.start(); else Relay.stop(); App.changed(); build(); }), 12);
         if (!Store.duo) { add(Ui.body(this, "Vous filmez et vous commandez tout sur ce téléphone. Les boutons sont à côté de l'image."), 16); return; }
-        add(Ui.body(this, "Ce téléphone filme. Une autre personne commande les textes, les affiches et le score depuis son téléphone. Vous pouvez reprendre la main à tout moment."), 16);
+        add(Ui.body(this, "Ce téléphone est le studio. Les autres peuvent filmer sous un autre angle (3 au plus), commander l'habillage, ou envoyer une vidéo ou une image."), 16);
         pair(this, in);
-        if (m.match()) add(Ui.toggle(this, "Lui confier aussi les textes, affiches et spots", Store.duoAll, b -> { Store.duoAll = b; App.changed(); }), 16);
+        if (m.match()) add(Ui.toggle(this, "Confier aussi les plans, textes, affiches et spots", Store.duoAll, b -> { Store.duoAll = b; App.changed(); }), 16);
         add(Ui.button(this, "Changer le code", Ui.WHITE, Ui.INK, v -> { Store.newCode(); App.changed(); build(); }), 8);
     }
     /** Marche à suivre pour relier le deuxième téléphone, avec code et QR. */
@@ -171,7 +171,7 @@ public class EditActivity extends Activity {
         else {
             ImageView q = new ImageView(a); q.setImageBitmap(qr(ad + "/#" + Store.code)); q.setContentDescription("QR code de liaison"); c.addView(q, Ui.dp(a, 190), Ui.dp(a, 190));
             TextView k = Ui.text(a, Store.code, 48, Draw.C8, Ui.INK); k.setLetterSpacing(.12f); c.addView(k, Ui.lp(-2, -2, 0)); TextView t = Ui.text(a, ad.substring(7), 15, Draw.B7, Ui.SOFT); t.setTextIsSelectable(true); c.addView(t);
-            TextView h = Ui.body(a, "Mettez l'autre téléphone sur le même Wi-Fi, ou sur le partage de connexion de celui-ci. Il scanne ensuite ce QR code avec son appareil photo, sans rien installer. S'il a BS LIVE, il touche « Je suis le 2e téléphone » et tape le code."); c.addView(h, Ui.wide(a, 12));
+            TextView h = Ui.body(a, "Mettez l'autre téléphone sur le même Wi-Fi, ou sur le partage de connexion de celui-ci. Pour filmer : ouvrir BS LIVE, toucher « Rejoindre », puis taper le code. Aucune licence n'est demandée. Pour commander ou envoyer un fichier : scanner ce QR code suffit, sans rien installer."); c.addView(h, Ui.wide(a, 12));
         }
         in.addView(c, Ui.wide(a, 16));
     }

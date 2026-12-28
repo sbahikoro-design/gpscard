@@ -27,7 +27,7 @@ public class App extends Application {
         super.onCreate(); I = this;
         Draw.C6 = Typeface.createFromAsset(getAssets(), "f/c6.ttf"); Draw.C8 = Typeface.createFromAsset(getAssets(), "f/c8.ttf"); Draw.C9 = Typeface.createFromAsset(getAssets(), "f/c9i.ttf");
         Draw.B5 = Typeface.createFromAsset(getAssets(), "f/b5.ttf"); Draw.B7 = Typeface.createFromAsset(getAssets(), "f/b7.ttf");
-        Draw.images = App::pic; Store.load(this);
+        Draw.images = App::pic; Store.load(this); Licence.init();
     }
     static void log(String where, Throwable e) { Log.w("BSLIVE", where, e); }
     static void toast(String s) { ui.post(() -> Toast.makeText(I, s, Toast.LENGTH_LONG).show()); }
@@ -62,5 +62,6 @@ public class App extends Application {
             return f.getAbsolutePath();
         } catch (Exception | OutOfMemoryError e) { log("image", e); return null; }
     }
-    static void drop(String path) { if (path != null && path.startsWith(I.getFilesDir().getAbsolutePath())) { pics.remove(path); new File(path).delete(); } }
+    static void drop(String path) { if (path != null && path.startsWith("file://")) path = Uri.parse(path).getPath();
+        if (path != null && path.startsWith(I.getFilesDir().getAbsolutePath())) { pics.remove(path); new File(path).delete(); } }
 }

@@ -21,11 +21,11 @@ import org.json.JSONObject;
 final class Licence {
     interface Done { void done(boolean ok, String text); }
     private static final String FILE = "https://raw.githubusercontent.com/sbahikoro-design/gpscard/bs-live/serveur.txt", COPY = "https://cdn.jsdelivr.net/gh/sbahikoro-design/gpscard@bs-live/serveur.txt";
-    private static final long EVERY = 30 * 60000L; private static SharedPreferences p; private static volatile String code = "", server = ""; private static volatile long expire, seen, grace, base, at, tried; private static volatile boolean blocked, busy; static volatile String reason = "";
+    private static final long EVERY = 30 * 60000L; private static SharedPreferences p; private static volatile String code = "", server = ""; private static volatile long expire, seen, grace, base, at, tried; private static volatile boolean blocked, busy, lab; /* lab : version d'essai, jamais distribuée */ static volatile String reason = "";
 
     static void init() {
         p = App.I.getSharedPreferences("licence", 0); String hw = hardware(), was = p.getString("appareil", ""); if (!was.isEmpty() && !hw.isEmpty() && !was.equals(hw)) p.edit().clear().putString("appareil", hw).putString("raison", "Cette licence appartient à un autre téléphone.").apply(); // copie d'un autre appareil
-        read(); if (server.isEmpty()) try (InputStream i = App.I.getAssets().open("serveur.txt")) { server = address(text(i)); } catch (Exception ignored) { }
+        read(); lab = (App.I.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0; if (server.isEmpty() && !lab) try (InputStream i = App.I.getAssets().open("serveur.txt")) { server = address(text(i)); } catch (Exception ignored) { }
         App.ui.post(new Runnable() { @Override public void run() { if (SystemClock.elapsedRealtime() - tried > EVERY || tried == 0) check(null); App.ui.postDelayed(this, 60000); } });
     }
     private static void read() { code = p.getString("code", ""); server = p.getString("serveur", server); expire = p.getLong("fin", 0); seen = p.getLong("vu", 0); grace = p.getLong("libre", 72) * 3600000L; blocked = p.getBoolean("bloque", false); reason = p.getString("raison", ""); }
@@ -60,9 +60,11 @@ final class Licence {
     private static String text(InputStream i) throws Exception { StringBuilder b = new StringBuilder(); try (BufferedReader r = new BufferedReader(new InputStreamReader(i, "UTF-8"))) { char[] c = new char[4096]; int n; while ((n = r.read(c)) > 0 && b.length() < 200000) b.append(c, 0, n); } return b.toString(); }
     private static String get(String u) throws Exception { HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection(); try { c.setConnectTimeout(15000); c.setReadTimeout(40000); c.setUseCaches(false); if (c.getResponseCode() / 100 != 2) throw new Exception("HTTP " + c.getResponseCode()); return text(c.getInputStream()); } finally { c.disconnect(); } }
     private static void locate() {
-        String t = p.getString("annuaire", ""); String[] w = {t.isEmpty() ? FILE : t, COPY};
+        String t = p.getString("annuaire", ""); if (lab && t.isEmpty()) return; String[] w = {t.isEmpty() ? FILE : t, COPY};
         for (String u : w) try { String a = address(get(u)); if (!a.isEmpty() && !a.equals(server)) { server = a; p.edit().putString("serveur", a).apply(); } return; } catch (Exception e) { if (!t.isEmpty()) return; }
     }
+    /** Au retour dans l'appli : une suspension ou une prolongation se voit tout de suite. */
+    static void fresh() { if (tried > 0 && SystemClock.elapsedRealtime() - tried > 60000) check(null); }
     static void check(Done d) { ask(code, d); }
     static void activate(String c, Done d) { ask(c, d); }
     private static void ask(String c, Done d) {

@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
         android.widget.Button go = Ui.button(this, "Ouvrir le studio", Ui.RED, Ui.WHITE, v -> startActivity(new Intent(this, StudioActivity.class))); go.setTypeface(Draw.C8); go.setTextSize(24); go.setMinHeight(Ui.dp(this, 62)); foot.addView(go, Ui.lp(-1, -2, 0));
         root.addView(foot); setContentView(root);
     }
-    @Override protected void onStart() { super.onStart(); App.watchers.add(refresh); fill(); }
+    @Override protected void onStart() { super.onStart(); App.watchers.add(refresh); fill(); Licence.fresh(); }
     @Override protected void onStop() { super.onStop(); App.watchers.remove(refresh); }
     /** Écran de licence : un seul champ, un seul bouton. */
     private void lock() {

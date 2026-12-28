@@ -33,4 +33,13 @@ V=$(ls essai/ecrans2/[56]*.png essai/ecrans/*.png | grep -vE '/[24][0-9]_|/2[0-9
 montage $V -resize 400x -tile 5x -geometry +6+6 -quality 72 essai/v.jpg; montage $H -resize 860x -tile 2x -geometry +6+6 -quality 72 essai/h.jpg
 montage $(ls essai/plus_*.jpg) essai/cam_*.jpg $(ls essai/chaine_*.jpg | head -3) $(ls essai/recu_*.jpg | awk 'NR%8==2') -resize 640x -tile 3x -geometry +4+4 -quality 72 essai/r.jpg
 for n in v h r; do echo "IMG_$n"; base64 -w 60000 essai/$n.jpg; echo "FIN_$n"; done
-grep -q "^OK (" essai/test.log && grep -q "^OK (3" essai/test2.log
+# La version distribuée, installée à neuf sans Internet : le code est demandé tout de suite ; puis le vrai serveur répond
+adb uninstall com.bsinaly.bslive > /dev/null; adb shell svc wifi disable; adb shell svc data disable; sleep 3; adb install BS_LIVE.apk
+vue() { adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml; }
+adb shell am start -W -n com.bsinaly.bslive/.MainActivity; sleep 3; vue | grep -q "Entrez votre code de licence" && echo "VERROU SANS INTERNET OK" | tee essai/verrou.log; adb exec-out screencap -p > essai/verrou1.png
+adb shell svc wifi enable; adb shell svc data enable; sleep 15
+touche() { set -- $(vue | grep -oE "$1\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]" | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]$' | tr -c '0-9\n' ' '); adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
+touche "class=\"android.widget.EditText"; sleep 1; adb shell input text 1000000000; sleep 1; adb shell input keyevent BACK; sleep 1
+for i in 1 2 3; do touche "text=\"Activer"; sleep 15; vue | grep -q "existe pas" && { echo "VRAI SERVEUR OK" | tee -a essai/verrou.log; break; }; done; adb exec-out screencap -p > essai/verrou2.png
+montage essai/verrou1.png essai/verrou2.png -resize 500x -tile 2x -geometry +6+6 -quality 75 essai/k.jpg; echo IMG_k; base64 -w 60000 essai/k.jpg; echo FIN_k
+grep -q "^OK (" essai/test.log && grep -q "^OK (3" essai/test2.log && [ "$(wc -l < essai/verrou.log)" = 2 ]

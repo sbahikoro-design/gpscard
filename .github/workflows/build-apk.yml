@@ -1,6 +1,6 @@
-name: Compiler BS IPTV GES
+name: Compiler BS LIVE GES
 on:
-  push: { branches: [bsiptv-ges] }
+  push: { branches: [bs-live-ges] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
@@ -12,7 +12,7 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.13" }
-      - run: gradle assembleRelease --no-daemon --stacktrace && cp app/build/outputs/apk/release/app-release.apk app-release.apk
+      - run: gradle assembleRelease --no-daemon --stacktrace -PverCode=${{ github.run_number }} && cp app/build/outputs/apk/release/app-release.apk app-release.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: app-release.apk }
   essai:
@@ -25,7 +25,6 @@ jobs:
         include:
           - { nom: telephone, api: 34, target: google_apis, arch: x86_64, profil: pixel_6 }
           - { nom: tablette, api: 33, target: google_apis, arch: x86_64, profil: pixel_c }
-          - { nom: tablette2, api: 35, target: google_apis, arch: x86_64, profil: pixel_c }
           - { nom: telephone2, api: 31, target: google_apis, arch: x86_64, profil: pixel_4 }
           - { nom: ancien, api: 24, target: default, arch: x86_64, profil: Nexus 5 }
     steps:
@@ -58,11 +57,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apk }
-      - run: cp app-release.apk BSIPTV_GES_v1.apk
+      - run: cp app-release.apk BS_LIVE_GES.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: bsiptv-ges-v1.0.${{ github.run_number }}
-          name: BS IPTV GES v1.0 (build ${{ github.run_number }})
-          target_commitish: bsiptv-ges
-          files: BSIPTV_GES_v1.apk
+          tag_name: bs-live-ges-v1.0.${{ github.run_number }}
+          name: BS LIVE GES v1.0 (build ${{ github.run_number }})
+          target_commitish: bs-live-ges
+          files: BS_LIVE_GES.apk
           make_latest: false

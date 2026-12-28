@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Essai de BS IPTV GES sur téléphone virtuel : connexion, création d'un code, WhatsApp, retour, coupure d'Internet, vraie page Google."""
+"""Essai de BS LIVE GES sur téléphone virtuel : connexion, création d'un code, WhatsApp, retour, coupure d'Internet, vraie page Google."""
 import atexit, json, os, re, subprocess, sys, time, urllib.request
-PKG = "com.bsinaly.bsiptvges"; KIND = sys.argv[1]; n = 0
+PKG = "com.bsinaly.bsliveges"; KIND = sys.argv[1]; n = 0
 os.makedirs("captures", exist_ok=True)
 def sh(c, t=90):
     try: return subprocess.run(["adb", "shell", c], capture_output=True, timeout=t).stdout.decode("utf-8", "replace")
@@ -96,40 +96,43 @@ if KIND == "ancien": # composant web trop vieux : un message clair, pas une page
 
 # 1. La vraie page Google, appli neuve, sans se connecter
 ouvre(); shot("ouverture", 0)
-assert find("Entre ton mot de passe d'administrateur.", attente=60), "la vraie page doit s'ouvrir"
+assert find("Vos licences vous attendent.", attente=60), "la vraie page doit s'ouvrir"
 shot("vraie_page"); print("VRAIE PAGE GOOGLE OK"); arret()
 
 # 2. Tout le reste sur la copie du serveur
 ouvre("--es essai http://10.0.2.2:8080/exec"); assert find("Mot de passe", attente=20) or find("Entrer", attente=5); shot("connexion")
 p = find("Entrer"); d = int(sh("wm density").split()[-1]) / 160
 sh(f"input tap {p[0]} {int(p[1] - 62 * d)}"); time.sleep(1.5); sh("input text essai-essai"); shot("clavier"); sh("input keyevent ENTER")
-assert find("Codes d'accès", attente=25), "la connexion doit ouvrir les codes"; shot("codes")
-tap("Créer"); shot("nouveau"); retour(); shot("apres_retour"); print("devant :", devant(), "| fiche :", find("Nouveau code"), "| codes :", find("Codes d'accès", attente=5), "|", sh("dumpsys activity activities | grep -i resumedactivity").split("\n")[:3]); print("logs :", "\n".join(subprocess.run(["adb","logcat","-d","-t","60","chromium:V","WindowManager:W","*:S"],capture_output=True).stdout.decode("utf-8","replace").splitlines()[-12:]))
-assert find("Codes d'accès", attente=5), "retour doit fermer la fiche"; assert devant(), "retour ne doit pas quitter"
-tap("Créer"); tap("Nom du client"); sh("input text Awa"); retour(); time.sleep(1); shot("rempli", 0)
+assert find("Codes de licence", attente=25), "la connexion doit ouvrir les codes"; shot("codes")
+tap("Créer un code"); shot("nouveau"); retour(); shot("apres_retour"); print("devant :", devant(), "| fiche :", find("Nouveau code"), "| codes :", find("Codes de licence", attente=5), "|", sh("dumpsys activity activities | grep -i resumedactivity").split("\n")[:3]); print("logs :", "\n".join(subprocess.run(["adb","logcat","-d","-t","60","chromium:V","WindowManager:W","*:S"],capture_output=True).stdout.decode("utf-8","replace").splitlines()[-12:]))
+assert find("Codes de licence", attente=5), "retour doit fermer la fiche"; assert devant(), "retour ne doit pas quitter"
+tap("Créer un code"); tap("Nom du client"); sh("input text Awa"); retour(); time.sleep(1); shot("rempli", 0)
 if KIND == "telephone2": # moteur web d'origine d'Android 12 (version 91) : l'essentiel doit marcher
     plante(); print("ANCIEN MOTEUR WEB OK"); print("AUCUN PLANTAGE"); sys.exit()
-c = admin("creerCodes", {"client": "Awa Kone", "telephone": "0701020304", "duree": 1, "unite": "mois", "appareilsMax": 1, "bouquets": [admin("tout")["bouquets"][0]["id"]], "quantite": 1})[0]
-retour() if not find("Codes d'accès") else None
+c = admin("creerCodes", {"client": "Awa Kone", "telephone": "0701020304", "duree": 1, "unite": "mois", "quantite": 1})[0]
+retour() if not find("Codes de licence") else None
 assert devant(), "l'appli ne doit pas se fermer"
-arret(); ouvre(); assert find("Codes d'accès", attente=20), "la connexion doit être gardée"; print("CONNEXION GARDÉE OK"); shot("reouverture")
+arret(); ouvre(); assert find("Codes de licence", attente=20), "la connexion doit être gardée"; print("CONNEXION GARDÉE OK"); shot("reouverture")
 tap("Awa Kone…") if find("Awa Kone…") else tap(f"{c[:3]} {c[3:6]} {c[6:]}…"); shot("fiche")
 tap("Copier"); shot("copie", 0)
 tap("Envoyer par WhatsApp"); time.sleep(4); shot("whatsapp", 0); assert not devant(), "WhatsApp doit s'ouvrir dans une autre appli"; print("WHATSAPP OK")
 sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2); assert find("Envoyer par WhatsApp", attente=5), "on doit retrouver la fiche"
+tap("Suspendre"); assert find("Suspendre cette licence ?", attente=5), "la question doit s'afficher"; shot("question", 0)
+o = re.search(r'text="(?:Oui|OUI)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', vue()); o = list(map(int, o.groups())); sh(f"input tap {(o[0] + o[2]) // 2} {(o[1] + o[3]) // 2}")
+assert find("Réactiver", attente=10), "la licence doit être suspendue"; shot("suspendue"); assert admin("tout")["codes"][0]["statut"] == "suspendu"; tap("Réactiver"); assert find("Suspendre", attente=10); print("SUSPENDRE ET RÉACTIVER OK")
 retour(); assert not find("Envoyer par WhatsApp"), "retour doit fermer la fiche"
-for o in ("Bouquets", "Journal", "Réglages"): tap(o, last=True); shot(o.lower())
-retour(); assert find("Codes d'accès", attente=5), "retour doit ramener aux codes"; print("RETOUR OK")
-sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); shot("paysage", 4); assert find("Codes d'accès", attente=5); sh("settings put system user_rotation 0"); time.sleep(3)
+for o in ("Journal", "Réglages"): tap(o, last=True); shot(o.lower())
+retour(); assert find("Codes de licence", attente=5), "retour doit ramener aux codes"; print("RETOUR OK")
+sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); shot("paysage", 4); assert find("Codes de licence", attente=5); sh("settings put system user_rotation 0"); time.sleep(3)
 
 def pid(): return sh(f"pidof {PKG}").strip()
-arret(); ouvre(); assert find("Codes d'accès", attente=20); avant = pid()
+arret(); ouvre(); assert find("Codes de licence", attente=20); avant = pid()
 print("lien avec les polices Google :", [l.strip()[:160] for l in sh("dumpsys activity providers | grep -i -A12 FontsProvider").splitlines() if PKG in l] or "aucun")
-sh("pm enable com.google.android.gms"); sh("am force-stop com.google.android.gms"); time.sleep(4); print("même processus :", pid() == avant); ouvre(); assert find("Codes d'accès", attente=20), "l'appli doit revenir connectée"; print("SERVICES GOOGLE REDÉMARRÉS OK"); sh("pm disable-user --user 0 com.google.android.gms"); time.sleep(3)
+sh("pm enable com.google.android.gms"); sh("am force-stop com.google.android.gms"); time.sleep(4); print("même processus :", pid() == avant); ouvre(); assert find("Codes de licence", attente=20), "l'appli doit revenir connectée"; print("SERVICES GOOGLE REDÉMARRÉS OK"); sh("pm disable-user --user 0 com.google.android.gms"); time.sleep(3)
 for i in range(8): # la fermeture inattendue vue une fois ne doit jamais revenir
-    arret(); ouvre(); assert find("Codes d'accès", attente=20), f"ouverture {i}"
+    arret(); ouvre(); assert find("Codes de licence", attente=20), f"ouverture {i}"
     tap("Awa Kone…") if find("Awa Kone…") else tap(f"{c[:3]} {c[3:6]} {c[6:]}…"); assert find("Copier", attente=5) and devant(), f"fiche {i}"
-    retour(); assert find("Codes d'accès", attente=5) and devant(), f"retour {i}"
+    retour(); assert find("Codes de licence", attente=5) and devant(), f"retour {i}"
 print("HUIT OUVERTURES OK")
 # 3. Sans Internet, puis avec
 arret(); srv.kill(); srv.wait(); ouvre(); assert find("Pas de connexion", attente=20), "la panne doit être expliquée"; shot("hors_ligne")

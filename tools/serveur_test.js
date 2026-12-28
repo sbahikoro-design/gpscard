@@ -49,14 +49,13 @@ if (require.main === module) {
           delete P._r; console.log('api', JSON.stringify(P)); return env(JSON.stringify(s.api(P)));
         }
         // Même montage que Google : la page vit dans un cadre isolé, sur une autre origine
-        return env('<!DOCTYPE html><title>BSIPTV Admin</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column}p{margin:0;padding:8px;background:#e8f0fe;font:12px sans-serif}iframe{border:0;flex:1}</style><p>Cette application a été créée par un utilisateur de Google Apps Script</p><iframe sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-top-navigation-by-user-activation" src="http://' + q.headers.host.replace(/\d+$/, port + 1) + '/cadre"></iframe>', 'text/html');
+        return env('<!DOCTYPE html><title>BS LIVE Licences</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;height:100%}body{display:flex;flex-direction:column}p{margin:0;padding:8px;background:#e8f0fe;font:12px sans-serif}iframe{border:0;flex:1}</style><p>Cette application a été créée par un utilisateur de Google Apps Script</p><iframe sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-top-navigation-by-user-activation" src="http://' + q.headers.host.replace(/\d+$/, port + 1) + '/cadre"></iframe>', 'text/html');
       }
       if (u.pathname === '/cadre') {
         const pont = "<script>window.google={script:{get run(){let ok=()=>{},no=()=>{};const p=new Proxy({},{get:(_,k)=>k==='withSuccessHandler'?f=>(ok=f,p):k==='withFailureHandler'?f=>(no=f,p):(...a)=>{const s=ok,n=no;fetch('/_appel?f='+k,{method:'POST',body:JSON.stringify(a)}).then(r=>r.json()).then(j=>'e'in j?n({message:'Error: '+j.e}):s(j.r),e=>n({message:String(e)}))}});return p}}}<\/script>";
         return env(s.ctx.doGet({ parameter: {} }).t.replace('<head>', '<head>' + pont), 'text/html');
       }
       if (u.pathname === '/serveur.txt') return env('# essai\nhttp://' + q.headers.host + '/exec\n', 'text/plain');
-      if (u.pathname === '/liste.m3u') return env(fs.readFileSync(path.join(base, 'tools/liste_essai.m3u'), 'utf8'), 'text/plain');
       if (u.pathname === '/_appel') { let b = ''; q.on('data', d => b += d); q.on('end', () => { try { env(JSON.stringify({ r: s.appel(P.f, ...JSON.parse(b || '[]')) })); } catch (e) { env(JSON.stringify({ e: e.message })); } }); return; }
       if (u.pathname === '/_fin') { // le code finit dans s secondes
         s.ctx.classeurEnMemoire = null; const c = s.ctx.trouver_('Codes', 'code', P.code);

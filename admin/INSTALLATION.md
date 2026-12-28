@@ -1,53 +1,51 @@
-# BSIPTV : installer l'administration (Google Apps Script)
+# BS LIVE : mettre les licences en ligne
 
-À faire une seule fois, de préférence sur un ordinateur. Compte 10 minutes.
+Compte 10 minutes, de préférence sur un ordinateur. À faire une seule fois.
 
 ## 1. Créer le projet
 
 1. Ouvre https://script.new avec ton compte Google.
-2. En haut, renomme le projet : **BSIPTV Admin**.
-3. Dans le fichier `Code.gs`, efface tout et colle le contenu de **Code.gs**.
-4. À gauche, touche **+** puis **HTML**. Nomme le fichier exactement `Admin` (sans .html). Efface tout et colle le contenu de **Admin.html**.
-5. Enregistre (Ctrl + S).
+2. Renomme le projet : **BS LIVE Licences**.
+3. Dans `Code.gs`, efface tout et colle le contenu de **Code.gs**.
+4. Touche **+**, puis **HTML**. Nomme le fichier exactement `Admin`, sans .html. Efface tout et colle le contenu de **Admin.html**.
+5. Enregistre.
 
-## 2. Préparer la feuille Google
+Garde ce projet séparé de celui de BSIPTV : les codes ne se mélangent pas.
+
+## 2. Autoriser
 
 1. En haut, choisis la fonction **installer**, puis **Exécuter**.
-2. Google demande une autorisation : **Examiner les autorisations**, ton compte, **Paramètres avancés**, **Accéder à BSIPTV Admin**, **Autoriser**.
-   Cet avertissement est normal : c'est ton propre script, non validé par Google.
-3. La feuille « BSIPTV - Accès » apparaît dans ton Drive. Ne supprime pas ses onglets.
+2. Autorise avec ton compte. Google affiche un avertissement parce que le script est le tien et n'est pas validé par lui : **Paramètres avancés**, puis **Accéder à BS LIVE Licences**.
+
+La feuille « BS LIVE - Licences » apparaît dans ton Drive. Ne supprime pas ses onglets.
 
 ## 3. Mettre en ligne
 
-1. **Déployer**, puis **Nouveau déploiement**.
-2. Roue dentée, puis **Application Web**.
-3. Exécuter en tant que : **Moi**.
-4. Qui a accès : **Tout le monde**. Pas « Tout utilisateur disposant d'un compte Google » : la box ne pourrait pas se connecter.
-5. **Déployer**, puis copie l'**URL de l'application Web**. Elle finit par `/exec`.
+1. **Déployer**, puis **Nouveau déploiement**, roue dentée, **Application Web**.
+2. Exécuter en tant que : **Moi**.
+3. Qui a accès : **Tout le monde**. Pas « disposant d'un compte Google », sinon les téléphones ne pourront pas vérifier leur code.
+4. **Déployer**, puis copie l'adresse. Elle finit par `/exec`.
 
 ## 4. Choisir ton mot de passe tout de suite
 
-Ouvre cette adresse dans ton navigateur. La première personne qui l'ouvre choisit le mot de passe : fais-le avant de donner l'adresse à qui que ce soit.
+Ouvre cette adresse. La première personne qui l'ouvre choisit le mot de passe. Prends-en un long.
 
-Mot de passe oublié : dans Apps Script, exécute `reinitialiserMotDePasse`, puis rouvre la page.
+Oublié ? Dans Apps Script, exécute `reinitialiserMotDePasse`, puis rouvre la page.
 
-## 5. Relier l'appli (une seule fois)
+## 5. Relier l'application
 
-Dans la page d'administration, ouvre **Réglages**, puis **Liaison avec l'appli**. Si l'appli n'est pas encore reliée :
+Crée d'abord un code illimité pour ton propre téléphone. Envoie ensuite l'adresse à Claude, qui l'inscrit dans `serveur.txt` (branche `bs-live`).
 
-1. **Copier l'adresse**.
-2. **Relier l'appli** ouvre le fichier `serveur.txt` sur GitHub. Colle l'adresse seule sur la dernière ligne, puis **Commit changes**.
-3. Attends 5 minutes et rouvre Réglages : la page doit dire « L'appli est reliée ».
-
-Toutes les applis installées trouvent alors le serveur seules. Tes utilisateurs ne tapent que leur code et ne voient jamais tes liens.
+À partir de là, **toutes les applis BS LIVE installées demandent un code**, sans nouvel APK. Tant que l'adresse n'est pas inscrite, l'appli s'ouvre sans code.
 
 ## Au quotidien
 
-- **Bouquets** : ajoute un lien M3U, un compte Xtream ou une chaîne seule. « Tester » dit combien de chaînes ont été trouvées. Le bouquet de l'appli peut être limité à certaines catégories.
-- **Codes** : nom du client, durée, bouquets, puis « Créer ». Envoie le code par WhatsApp. Le premier appareil qui l'active en devient le seul propriétaire, et la durée commence à ce moment.
-- **Prolonger, suspendre** : dans la fiche du code. L'appli s'en aperçoit à l'ouverture, et au plus tard environ 30 minutes après si elle est déjà ouverte.
-- **Détacher de l'appareil** : seulement si une box est perdue, remplacée ou remise à zéro. Toi seul peux le faire. Sans cela, le code refuse tout autre appareil.
+- **Créer un code** : nom, durée (heures, jours, mois, années, illimité), puis envoi par WhatsApp. La durée commence à la première utilisation.
+- **Un code = un téléphone.** « Détacher du téléphone » sert si un client change d'appareil.
+- **Prolonger, suspendre, supprimer** : dans la fiche du code.
+- Les téléphones qui servent de caméra ou de télécommande n'ont pas besoin de licence.
+- Un direct en cours n'est jamais coupé par une licence qui se termine : l'appli bloque au direct suivant.
 
 ## Modifier le script plus tard
 
-**Déployer**, **Gérer les déploiements**, crayon, Version : **Nouvelle version**, **Déployer**. L'adresse reste la même. Un « Nouveau déploiement » donnerait une autre adresse.
+**Déployer**, **Gérer les déploiements**, crayon, **Nouvelle version**, **Déployer**. L'adresse reste la même.

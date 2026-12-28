@@ -1,7 +1,8 @@
-package com.bsinaly.bsiptvges;
+package com.bsinaly.bsliveges;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -22,6 +23,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -49,11 +51,11 @@ import java.util.HashSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** L'administration BSIPTV (page Apps Script) dans une vraie appli. */
+/** L'administration des licences BS LIVE (page Apps Script) dans une vraie appli. */
 public class MainActivity extends Activity {
-    /** Même fichier que BSIPTV : si l'administration change d'adresse, les deux applis suivent. */
-    private static final String DIRECTORY = "https://raw.githubusercontent.com/sbahikoro-design/gpscard/bsiptv/serveur.txt";
-    private static final String HOME = "https://script.google.com/macros/s/AKfycbwLsjrUasEm13fz5IX9YVvrTOxv229jDGh0bSrowbWQ05W09KCyqInFt7ZzaLL2tqwD7Q/exec";
+    /** Même fichier que BS LIVE : si l'administration change d'adresse, les deux applis suivent. */
+    private static final String DIRECTORY = "https://raw.githubusercontent.com/sbahikoro-design/gpscard/bs-live/serveur.txt";
+    private static final String HOME = "https://script.google.com/macros/s/AKfycbzERpnDYB2QdH_u4pwafyG0ignamlCqSOdtm0Ms_F1ZEec72mIZBsc7tl_Fv9UJYHEchA/exec";
     private static final long SESSION = 6 * 3600000L; // durée d'une connexion côté serveur
     private static final String TEST = "http://10.0.2.2:"; // l'ordinateur hôte, vu d'un téléphone virtuel
 
@@ -70,15 +72,16 @@ public class MainActivity extends Activity {
 
     /** Ajouté à la page : retour Android, liens externes, connexion gardée, fin du chargement. */
     private static final String SCRIPT = "(function(){if(window.__ges||!window.BSGES)return;window.__ges=1;var B=window.BSGES;"
-            + "try{var s=B.session();if(s&&!sessionStorage.getItem('j'))sessionStorage.setItem('j',s);"
+            + "try{var s=B.session();if(s&&!sessionStorage.getItem('bl'))sessionStorage.setItem('bl',s);"
             + "var P=Storage.prototype,a=P.setItem,r=P.removeItem;"
-            + "P.setItem=function(k,v){if(k==='j')B.keep(String(v));return a.call(this,k,v)};"
-            + "P.removeItem=function(k){if(k==='j')B.keep('');return r.call(this,k)}}catch(e){}"
+            + "P.setItem=function(k,v){if(k==='bl')B.keep(String(v));return a.call(this,k,v)};"
+            + "P.removeItem=function(k){if(k==='bl')B.keep('');return r.call(this,k)}}catch(e){}"
             + "var q=function(x){return document.querySelector(x)},vis=function(e){return !!e&&!e.hidden};"
             + "addEventListener('click',function(e){var l=e.target.closest&&e.target.closest('a[href]');if(l&&/^https?:/.test(l.href)){e.preventDefault();B.open(l.href)}},true);"
-            + "addEventListener('message',function(e){if(e.data!=='bsges-retour'||!q('#app')||!q('#lf'))return;var d=q('dialog[open]'),c=q('[data-o=codes]');if(d)d.close();else if(vis(q('#app'))&&c&&!c.classList.contains('on'))c.click();else{B.back(false);return}B.back(true)});"
-            + "var t=setInterval(function(){if(!q('#app')||!q('#lf'))return;"
-            + "if(vis(q('#app'))||(vis(q('#log'))&&vis(q('#lf')))||(q('#le')&&q('#le').textContent)){clearInterval(t);B.ready()}},150)})();";
+            + "try{navigator.clipboard.writeText=function(t){B.copy(String(t));return Promise.resolve()}}catch(e){}"
+            + "addEventListener('message',function(e){if(e.data!=='bsges-retour'||!q('#ap')||!q('#in'))return;var d=q('dialog[open]'),c=q('#nv [data-k=codes]');if(d)d.close();else if(vis(q('#ap'))&&c&&!c.classList.contains('on'))c.click();else{B.back(false);return}B.back(true)});"
+            + "var t=setInterval(function(){if(!q('#ap')||!q('#in'))return;"
+            + "if(vis(q('#ap'))||(vis(q('#in'))&&vis(q('#ib')))||(q('#ie')&&q('#ie').textContent)){clearInterval(t);B.ready()}},150)})();";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -142,17 +145,17 @@ public class MainActivity extends Activity {
         ImageView i = new ImageView(this);
         i.setImageResource(R.drawable.logo);
         l.addView(i, new LinearLayout.LayoutParams(dp(112), dp(112)));
-        title = label(26, 0xFFF4F6FB, "bold.ttf");
+        title = label(26, 0xFFF4F6FB, "b7.ttf");
         title.setPadding(0, dp(18), 0, 0);
         l.addView(title);
-        text = label(16, 0xFF9DA9C3, "medium.ttf");
+        text = label(16, 0xFFB9C3CF, "b5.ttf");
         text.setLineSpacing(0, 1.25f);
         text.setPadding(0, dp(6), 0, dp(20));
         text.setMaxWidth(dp(420));
         l.addView(text);
         spin = new ProgressBar(this);
         l.addView(spin, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        button = label(16, 0xFF1A0E00, "bold.ttf");
+        button = label(16, 0xFFFFFFFF, "b7.ttf");
         button.setBackgroundResource(R.drawable.bouton);
         button.setFocusable(true);
         button.setClickable(true);
@@ -162,7 +165,7 @@ public class MainActivity extends Activity {
 
     private void waiting() {
         title.setText(R.string.app_name);
-        text.setText("Ouverture de l'administration…");
+        text.setText("Ouverture de tes licences…");
         spin.setVisibility(View.VISIBLE);
         button.setVisibility(View.GONE);
         cover.animate().cancel();
@@ -274,7 +277,7 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private WebView web(boolean test) {
         WebView w = new WebView(this);
-        w.setBackgroundColor(getColor(R.color.bg));
+        w.setBackgroundColor(getColor(R.color.page));
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
@@ -288,7 +291,17 @@ public class MainActivity extends Activity {
         final boolean script = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
         if (script) WebViewCompat.addDocumentStartJavaScript(w, SCRIPT, new HashSet<>(Arrays.asList(
                 test ? new String[]{TEST + "8080", TEST + "8081"} : new String[]{"https://*.googleusercontent.com"})));
-        w.setWebChromeClient(new WebChromeClient());
+        w.setWebChromeClient(new WebChromeClient() {
+            /** Les questions de la page, sans l'adresse Google en titre. */
+            @Override
+            public boolean onJsConfirm(WebView v, String url, String message, JsResult r) {
+                if (isFinishing()) return false;
+                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_Material_Light_Dialog_Alert).setMessage(message)
+                        .setPositiveButton("Oui", (d, i) -> r.confirm()).setNegativeButton("Annuler", (d, i) -> r.cancel())
+                        .setOnCancelListener(d -> r.cancel()).show();
+                return true;
+            }
+        });
         w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -306,12 +319,16 @@ public class MainActivity extends Activity {
                 String h = r.getUrl().getHost(), f = r.getUrl().getLastPathSegment();
                 try {
                     if ("fonts.googleapis.com".equals(h)) return local("text/css", new java.io.ByteArrayInputStream((
-                            "@font-face{font-family:Figtree;font-weight:300 500;src:url(https://fonts.gstatic.com/bsges/medium.ttf)}"
-                            + "@font-face{font-family:Figtree;font-weight:600 900;src:url(https://fonts.gstatic.com/bsges/bold.ttf)}").getBytes("UTF-8")));
-                    if ("fonts.gstatic.com".equals(h) && ("medium.ttf".equals(f) || "bold.ttf".equals(f))) return local("font/ttf", getAssets().open(f));
+                            face("Barlow", "normal", "500", "b5") + face("Barlow", "normal", "700", "b7")
+                            + face("Barlow Condensed", "normal", "800", "c8") + face("Barlow Condensed", "italic", "900", "c9i")).getBytes("UTF-8")));
+                    if ("fonts.gstatic.com".equals(h) && f != null && f.matches("(b5|b7|c8|c9i)\\.ttf")) return local("font/ttf", getAssets().open(f));
                 } catch (java.io.IOException ignored) {
                 }
                 return null;
+            }
+
+            private String face(String name, String style, String weight, String file) {
+                return "@font-face{font-family:'" + name + "';font-style:" + style + ";font-weight:" + weight + ";src:url(https://fonts.gstatic.com/bsges/" + file + ".ttf)}";
             }
 
             private WebResourceResponse local(String type, java.io.InputStream in) {
@@ -382,6 +399,9 @@ public class MainActivity extends Activity {
                 if (!done) quit.run();
             });
         }
+
+        @JavascriptInterface
+        public void copy(String t) { main.post(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("BS LIVE", t))); }
 
         @JavascriptInterface
         public void open(String url) { main.post(() -> external(url)); }

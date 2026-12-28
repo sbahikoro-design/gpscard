@@ -1,21 +1,20 @@
 /**
- * BSIPTV — administration des accès
- * Bouquets (celui de l'appli, liens M3U, comptes Xtream, chaînes seules), codes d'accès et durées.
+ * BS LIVE — administration des licences
+ * Codes d'accès avec durée (heures, jours, mois, années, illimité). Un code = un seul téléphone.
  * Par BSINALY · 0779687995
  *
  * Installation : voir INSTALLATION.md
- * Les données sont dans la feuille Google « BSIPTV - Accès », créée toute seule au premier lancement.
+ * Les données sont dans la feuille Google « BS LIVE - Licences », créée toute seule au premier lancement.
  */
 
 var TABLES = {
-  Codes: ['code', 'client', 'telephone', 'duree', 'unite', 'appareilsMax', 'bouquets', 'statut', 'creeLe', 'activeLe', 'expireLe', 'vuLe', 'note'],
+  Codes: ['code', 'client', 'telephone', 'duree', 'unite', 'statut', 'creeLe', 'activeLe', 'expireLe', 'vuLe', 'note'],
   Appareils: ['code', 'appareil', 'modele', 'version', 'premierLe', 'dernierLe'],
-  Bouquets: ['id', 'nom', 'type', 'url', 'utilisateur', 'motdepasse', 'categories', 'actif', 'ordre'],
   Journal: ['le', 'evenement', 'code', 'detail']
 };
 var DATES = { creeLe: 1, activeLe: 1, expireLe: 1, vuLe: 1, premierLe: 1, dernierLe: 1, le: 1 };
-var REGLAGES = { contact: '0779687995', message: '', horsLigneH: 72, perso: false };
-var UNITES = { heure: 3600000, jour: 86400000, mois: 0, illimite: 0 };
+var REGLAGES = { contact: '0779687995', message: '', horsLigneH: 72 };
+var UNITES = { heure: 3600000, jour: 86400000, mois: 0, annee: 0, illimite: 0 };
 
 /** À lancer une fois depuis l'éditeur : demande les autorisations et crée la feuille. */
 function installer() {
@@ -36,31 +35,31 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.api) {
     var r;
-    try { r = api_(p); } catch (err) { r = { ok: false, erreur: 'serveur', texte: 'Le serveur a eu un problème. Réessaie dans un instant.', detail: String(err) }; }
+    try { r = api_(p); } catch (err) { r = { ok: false, erreur: 'serveur', texte: 'Le serveur a eu un problème. Réessayez dans un instant.', detail: String(err) }; }
     return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
   }
-  return HtmlService.createHtmlOutputFromFile('Admin').setTitle('BSIPTV Admin')
+  return HtmlService.createHtmlOutputFromFile('Admin').setTitle('BS LIVE Licences')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 // ---------- Appels de l'application ----------
 
 function api_(p) {
-  if (p.api === 'ping') return { ok: true, service: 'BSIPTV' };
+  if (p.api === 'ping') return { ok: true, service: 'BSLIVE' };
   if (p.api !== 'acces') return non_('demande', 'Demande inconnue.');
   var code = String(p.code || '').replace(/\D/g, ''), app = net_(p.appareil, 40);
   if (code.length !== 10 || app.length < 8) return non_('inconnu', 'Ce code n\'est pas valide.');
   var cache = CacheService.getScriptCache(), cle = 'essais_' + app, rates = Number(cache.get(cle) || 0);
-  if (rates >= 10) return non_('attente', 'Trop d\'essais. Attends 10 minutes avant de recommencer.');
+  if (rates >= 10) return non_('attente', 'Trop d\'essais. Attendez 10 minutes avant de recommencer.');
   return verrou_(function () {
     var c = trouver_('Codes', 'code', code);
     if (!c) {
       cache.put(cle, String(rates + 1), 600);
-      return non_('inconnu', 'Ce code n\'existe pas. Vérifie les chiffres.');
+      return non_('inconnu', 'Ce code n\'existe pas. Vérifiez les chiffres.');
     }
     var now = Date.now();
-    if (c.statut === 'suspendu') return non_('suspendu', 'Ton accès est suspendu.');
-    if (c.expireLe && c.expireLe <= now) return non_('expire', 'Ton accès est terminé.');
+    if (c.statut === 'suspendu') return non_('suspendu', 'Votre licence est suspendue.');
+    if (c.expireLe && c.expireLe <= now) return non_('expire', 'Votre licence est terminée.');
     // Un code = un appareil : le premier qui l'active en devient le seul propriétaire
     var liste = lire_('Appareils').filter(function (a) { return a.code === code; })
       .sort(function (x, y) { return x.premierLe - y.premierLe; });
@@ -68,7 +67,7 @@ function api_(p) {
     if (!moi && liste.length) {
       var refus = 'refus_' + code + '_' + app;
       if (!cache.get(refus)) { cache.put(refus, '1', 3600); journal_('Autre appareil refusé', code, net_(p.modele, 60)); }
-      return non_('appareils', 'Ce code est déjà lié à un autre appareil.');
+      return non_('appareils', 'Ce code est déjà lié à un autre téléphone.');
     }
     var infos = { modele: net_(p.modele, 60), version: net_(p.version, 12), dernierLe: now };
     if (moi) modifier_('Appareils', moi._l, infos);
@@ -81,29 +80,18 @@ function api_(p) {
       journal_('Activation', code, infos.modele);
     } else if (!moi) journal_('Nouvel appareil', code, infos.modele);
     modifier_('Codes', c._l, maj);
-    var ids = String(c.bouquets || '').split(',');
-    var b = lire_('Bouquets').filter(function (x) { return x.actif && ids.indexOf(x.id) >= 0; })
-      .sort(function (x, y) { return x.ordre - y.ordre; })
-      .map(function (x) { return { id: x.id, nom: x.nom, type: x.type === 'xtream' ? 'm3u' : x.type, url: lien_(x), categories: x.categories ? String(x.categories).split(',') : [] }; });
     var g = reglages_();
-    return { ok: true, code: code, client: c.client, expire: c.expireLe || 0, maintenant: now, bouquets: b,
-      message: g.message, contact: g.contact, horsLigneH: Number(g.horsLigneH), perso: !!g.perso };
+    return { ok: true, code: code, client: c.client, expire: c.expireLe || 0, maintenant: now,
+      message: g.message, contact: g.contact, horsLigneH: Number(g.horsLigneH) };
   });
 }
 
 function non_(e, t) { return { ok: false, erreur: e, texte: t, contact: reglages_().contact }; }
 
-/** Adresse réellement ouverte par l'appli. */
-function lien_(b) {
-  if (b.type === 'integre') return '';
-  if (b.type !== 'xtream') return b.url;
-  return String(b.url).replace(/\/+$/, '') + '/get.php?username=' + encodeURIComponent(b.utilisateur)
-    + '&password=' + encodeURIComponent(b.motdepasse) + '&type=m3u_plus&output=ts';
-}
-
 function ajoute_(depuis, n, unite) {
   if (unite === 'illimite') return '';
-  if (unite === 'mois') {
+  if (unite === 'mois' || unite === 'annee') {
+    if (unite === 'annee') n = n * 12;
     var d = new Date(depuis), j = d.getDate();
     d.setDate(1); d.setMonth(d.getMonth() + n);
     d.setDate(Math.min(j, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); // 31 janvier + 1 mois = fin février
@@ -160,7 +148,6 @@ function tout(jeton) {
   lire_('Appareils').sort(function (x, y) { return x.premierLe - y.premierLe; }).forEach(function (a) { (app[a.code] = app[a.code] || []).push({ appareil: a.appareil.slice(0, 8), modele: a.modele, dernierLe: a.dernierLe, version: a.version }); });
   return {
     codes: lire_('Codes').map(function (c) { c.appareils = app[c.code] || []; delete c._l; return c; }).reverse(),
-    bouquets: lire_('Bouquets').sort(function (a, b) { return a.ordre - b.ordre; }).map(function (b) { delete b._l; return b; }),
     journal: lire_('Journal').slice(-60).reverse().map(function (j) { delete j._l; return j; }),
     reglages: reglages_(), maintenant: Date.now(), feuille: classeur_().getUrl(), adresse: ScriptApp.getService().getUrl()
   };
@@ -187,7 +174,7 @@ function creerCodes(jeton, o) {
   });
 }
 
-/** 10 chiffres tirés d'un hasard sûr, faciles à taper avec une télécommande. */
+/** 10 chiffres tirés d'un hasard sûr, faciles à dicter ou à envoyer. */
 function nouveau_() {
   var h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid(), Utilities.Charset.UTF_8), s = '';
   for (var i = 0; s.length < 10 && i < h.length; i++) {
@@ -204,10 +191,7 @@ function verifCode_(o) {
   var u = String(o.unite), d = Math.floor(Number(o.duree));
   if (!UNITES.hasOwnProperty(u)) throw new Error('Durée inconnue.');
   if (u !== 'illimite' && !(d >= 1 && d <= 1000)) throw new Error('Indique une durée entre 1 et 1000.');
-  var ids = lire_('Bouquets').map(function (b) { return b.id; });
-  var b = (o.bouquets || []).filter(function (x) { return ids.indexOf(x) >= 0; });
-  if (!b.length) throw new Error('Choisis au moins un bouquet.');
-  return { client: net_(o.client, 60), telephone: net_(o.telephone, 30), note: net_(o.note, 200), duree: u === 'illimite' ? '' : d, unite: u, appareilsMax: 1, bouquets: b.join(',') };
+  return { client: net_(o.client, 60), telephone: net_(o.telephone, 30), note: net_(o.note, 200), duree: u === 'illimite' ? '' : d, unite: u };
 }
 
 function modifierCode(jeton, code, o) {
@@ -244,73 +228,23 @@ function agir(jeton, code, action, n, unite) {
   });
 }
 
-function enregistrerBouquet(jeton, b) {
-  garde_(jeton);
-  var t = String(b.type), l = { nom: net_(b.nom, 60), type: t, url: '', utilisateur: '', motdepasse: '', categories: '', actif: b.actif !== false };
-  if (!l.nom) throw new Error('Donne un nom au bouquet.');
-  if (['integre', 'm3u', 'xtream', 'chaine'].indexOf(t) < 0) throw new Error('Type inconnu.');
-  if (t === 'integre') l.categories = (b.categories || []).map(function (x) { return net_(x, 30).replace(/,/g, ' '); }).join(',');
-  else {
-    l.url = String(b.url || '').trim();
-    if (!/^https?:\/\/[^\s]+$/i.test(l.url)) throw new Error('L\'adresse doit commencer par http:// ou https://');
-    if (t === 'xtream') {
-      l.utilisateur = String(b.utilisateur || '').trim(); l.motdepasse = String(b.motdepasse || '').trim();
-      if (!l.utilisateur || !l.motdepasse) throw new Error('Remplis l\'identifiant et le mot de passe.');
-    }
-  }
-  return verrou_(function () {
-    var tous = lire_('Bouquets'), x = b.id && tous.filter(function (y) { return y.id === b.id; })[0];
-    if (x) modifier_('Bouquets', x._l, l);
-    else {
-      l.id = 'b' + Utilities.getUuid().slice(0, 8);
-      l.ordre = tous.reduce(function (m, y) { return Math.max(m, y.ordre); }, 0) + 1;
-      ajouter_('Bouquets', [l]);
-    }
-    return true;
-  });
-}
-
-function supprimerBouquet(jeton, id) {
-  garde_(jeton);
-  return verrou_(function () {
-    var n = lire_('Codes').filter(function (c) { return String(c.bouquets).split(',').indexOf(id) >= 0; }).length;
-    if (n) throw new Error(n + (n > 1 ? ' codes utilisent' : ' code utilise') + ' ce bouquet. Désactive-le, ou retire-le d\'abord de ces codes.');
-    enleve_('Bouquets', function (b) { return b.id === id; });
-    return true;
-  });
-}
-
 /** L'appli lit l'adresse de cette page dans ce fichier : est-ce la bonne ? */
 function liaison(jeton) {
   garde_(jeton);
   var moi = ScriptApp.getService().getUrl() || '', lu = '';
   try {
-    var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/sbahikoro-design/gpscard/bsiptv/serveur.txt', { muteHttpExceptions: true });
+    var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/sbahikoro-design/gpscard/bs-live/serveur.txt', { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) return { etat: 'inconnu' };
     r.getContentText().split('\n').forEach(function (l) { if (!lu && /^http/.test(l.trim())) lu = l.trim(); });
   } catch (e) { return { etat: 'inconnu' }; }
   return { etat: lu && lu === moi ? 'ok' : lu ? 'autre' : 'vide' };
 }
 
-/** Ouvre le lien depuis Google et compte les chaînes. */
-function testerBouquet(jeton, b) {
-  garde_(jeton);
-  var r;
-  try { r = UrlFetchApp.fetch(lien_(b), { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'VLC/3.0.20 LibVLC/3.0.20' } }); }
-  catch (e) { return { ok: false, texte: 'Google n\'arrive pas à ouvrir ce lien. Il peut quand même marcher sur les box : essaie avec un code.' }; }
-  var c = r.getResponseCode();
-  if (c === 401 || c === 403) return { ok: false, texte: 'Le serveur refuse l\'accès (erreur ' + c + '). Vérifie l\'identifiant, ou essaie avec un code sur une box.' };
-  if (c >= 400) return { ok: false, texte: 'Le serveur répond « erreur ' + c + ' ».' };
-  if (b.type === 'chaine') return { ok: true, texte: 'Le lien répond.' };
-  var n = (r.getContentText().match(/#EXTINF/g) || []).length;
-  return n ? { ok: true, texte: n + ' chaînes trouvées.' } : { ok: false, texte: 'Le lien s\'ouvre, mais ne contient pas de liste de chaînes.' };
-}
-
 function enregistrerReglages(jeton, o) {
   garde_(jeton);
   var h = Math.floor(Number(o.horsLigneH));
   if (!(h >= 1 && h <= 720)) throw new Error('Indique entre 1 et 720 heures.');
-  PropertiesService.getScriptProperties().setProperty('reglages', JSON.stringify({ contact: net_(o.contact, 40), message: net_(o.message, 300), horsLigneH: h, perso: !!o.perso }));
+  PropertiesService.getScriptProperties().setProperty('reglages', JSON.stringify({ contact: net_(o.contact, 40), message: net_(o.message, 300), horsLigneH: h }));
   return true;
 }
 
@@ -359,7 +293,7 @@ function classeur_() {
   var props = PropertiesService.getScriptProperties(), id = props.getProperty('feuille'), ss = null;
   if (id) ss = SpreadsheetApp.openById(id);
   else {
-    ss = SpreadsheetApp.create('BSIPTV - Accès');
+    ss = SpreadsheetApp.create('BS LIVE - Licences');
     props.setProperty('feuille', ss.getId());
   }
   for (var n in TABLES) {
@@ -369,7 +303,6 @@ function classeur_() {
     f.setFrozenRows(1);
     // Texte pour tout sauf les dates : un code ou un téléphone garde ses zéros
     t.forEach(function (c, i) { f.getRange(2, i + 1, f.getMaxRows() - 1, 1).setNumberFormat(DATES[c] ? 'dd/mm/yyyy hh:mm' : '@'); });
-    if (n === 'Bouquets') f.getRange(2, 1, 1, t.length).setValues([['bbase', 'Bouquet BSIPTV', 'integre', '', '', '', '', 'oui', '1']]);
   }
   if (!id) ss.getSheets().forEach(function (f) { if (!TABLES[f.getName()]) ss.deleteSheet(f); });
   return classeurEnMemoire = ss;
@@ -385,8 +318,6 @@ function lire_(n) {
     t.forEach(function (c, j) {
       var v = l[j];
       if (DATES[c]) v = v instanceof Date ? v.getTime() : v === '' ? '' : Number(v) || '';
-      else if (c === 'actif') v = String(v) === 'oui';
-      else if (c === 'ordre') v = Number(v) || 0;
       else v = String(v);
       o[c] = v;
     });
@@ -397,7 +328,6 @@ function lire_(n) {
 function cellule_(c, v) {
   if (v === '' || v == null) return '';
   if (DATES[c]) return new Date(v);
-  if (c === 'actif') return v ? 'oui' : 'non';
   return String(v);
 }
 

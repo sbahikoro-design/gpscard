@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
             + "P.removeItem=function(k){if(k==='bl')B.keep('');return r.call(this,k)}}catch(e){}"
             + "var q=function(x){return document.querySelector(x)},vis=function(e){return !!e&&!e.hidden};"
             + "addEventListener('click',function(e){var l=e.target.closest&&e.target.closest('a[href]');if(l&&/^https?:/.test(l.href)){e.preventDefault();B.open(l.href)}},true);"
-            + "try{navigator.clipboard.writeText=function(t){B.copy(String(t));return Promise.resolve()}}catch(e){}"
+            + "try{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:function(t){B.copy(String(t));return Promise.resolve()}}})}catch(e){}"
             + "addEventListener('message',function(e){if(e.data!=='bsges-retour'||!q('#ap')||!q('#in'))return;var d=q('dialog[open]'),c=q('#nv [data-k=codes]');if(d)d.close();else if(vis(q('#ap'))&&c&&!c.classList.contains('on'))c.click();else{B.back(false);return}B.back(true)});"
             + "var t=setInterval(function(){if(!q('#ap')||!q('#in'))return;"
             + "if(vis(q('#ap'))||(vis(q('#in'))&&vis(q('#ib')))||(q('#ie')&&q('#ie').textContent)){clearInterval(t);B.ready()}},150)})();";

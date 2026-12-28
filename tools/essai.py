@@ -114,7 +114,7 @@ retour() if not find("Codes de licence") else None
 assert devant(), "l'appli ne doit pas se fermer"
 arret(); ouvre(); assert find("Codes de licence", attente=20), "la connexion doit être gardée"; print("CONNEXION GARDÉE OK"); shot("reouverture")
 tap("Awa Kone…") if find("Awa Kone…") else tap(f"{c[:3]} {c[3:6]} {c[6:]}…"); shot("fiche")
-tap("Copier"); shot("copie", 0)
+tap("Copier"); assert find("Message copié", attente=2), "le message doit être copié"; shot("copie", 0)
 tap("Envoyer par WhatsApp"); time.sleep(4); shot("whatsapp", 0); assert not devant(), "WhatsApp doit s'ouvrir dans une autre appli"; print("WHATSAPP OK")
 sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2); assert find("Envoyer par WhatsApp", attente=5), "on doit retrouver la fiche"
 tap("Suspendre"); assert find("Suspendre cette licence ?", attente=5), "la question doit s'afficher"; shot("question", 0)

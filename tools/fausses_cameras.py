@@ -24,5 +24,5 @@ def cam(nom,src,taille,freq,duree):
             time.sleep(max(0,t0+i/30-time.time()))
     except OSError as e:print(nom,'coupé',e)
     print(nom,'ordres',sorted(set(ordres)),'images',i,flush=True);s.close()
-T=[threading.Thread(target=cam,args=a) for a in(('Tribune','testsrc2','1280x720',440,230),('Scene','smptehdbars','1280x720',880,34))]
+T=[threading.Thread(target=cam,args=a) for a in(('Tribune','testsrc2','1280x720',440,230),('Scene','smptehdbars','1280x720',880,75))]
 [t.start() for t in T];[t.join() for t in T]

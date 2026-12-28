@@ -38,7 +38,7 @@ public class PlusieursTest {
         ByteArrayOutputStream o = new ByteArrayOutputStream(); try (InputStream i = in.getContext().getAssets().open("spot.mp4")) { byte[] x = new byte[65536]; int n; while ((n = i.read(x)) > 0) o.write(x, 0, n); }
         assertEquals("{}", http("http://127.0.0.1:8787/media", o.toByteArray(), "X-Code", Store.code, "X-Nom", "Reportage%20march%C3%A9.mp4", "Content-Type", "video/mp4")); assertEquals("Reportage marché", m.spots.get(0).name); assertEquals("415", http("http://127.0.0.1:8787/media", "faux".getBytes(), "X-Code", Store.code, "X-Nom", "x.mp4", "Content-Type", "video/mp4"));
         ui(() -> { Ctl.run("plan", "n", 0); Ctl.run("spot", "id", m.spots.get(0).id); }); SystemClock.sleep(2500); assertFalse(m.playing.isEmpty()); wait("fin du spot reçu", 12, () -> m.playing.isEmpty());
-        ui(() -> Ctl.run("cam", "id", b.id)); wait("Scène à l'antenne", 3, () -> Cams.main.equals(b.id)); wait("Scène partie : retour au studio", 45, () -> Cams.main.isEmpty()); assertEquals("toujours en direct", Engine.LIVE, e.status); shot("43_retour_studio");
+        ui(() -> Ctl.run("cam", "id", b.id)); wait("Scène à l'antenne", 3, () -> Cams.main.equals(b.id)); wait("Scène partie : retour au studio", 90, () -> Cams.main.isEmpty()); assertEquals("toujours en direct", Engine.LIVE, e.status); shot("43_retour_studio");
         ui(() -> Ctl.run("auto", "n", 8)); wait("changement automatique", 12, () -> Cams.main.equals(a.id)); ui(() -> Ctl.run("auto", "n", 0)); SystemClock.sleep(1500); ui(e::unlive); ui(st::finish); SystemClock.sleep(1500);
         for (int i = 0; i < 10; i++) { // fermetures répétées, caméra distante à l'antenne
             Activity x = open(StudioActivity.class); wait("réouverture " + i, 15, () -> e.ready() && a.seen && Cams.slot(a.id) == a.slot && SystemClock.elapsedRealtime() - e.lastFrame() < 800); ui(() -> Ctl.run("cam", "id", a.id)); SystemClock.sleep(500 + i * 90); ui(x::finish); SystemClock.sleep(300 + (i % 3) * 700);
@@ -49,7 +49,7 @@ public class PlusieursTest {
 
     @Test public void b_telephone_camera() throws Exception {
         rights(); Activity r = open(RemoteActivity.class); shot("50_rejoindre"); ui(r::finish); CamActivity f = (CamActivity) open(CamActivity.class, "ip", "10.0.2.2", "code", "9999", "nom", "Test"); wait("mauvais code", 15, () -> f.state == CamStream.BADCODE); ui(f::finish); SystemClock.sleep(2500);
-        CamActivity c = (CamActivity) open(CamActivity.class, "ip", "10.0.2.2", "code", "4321", "nom", "Côté public"); wait("relié", 20, () -> c.state == CamStream.ON); wait("à l'antenne", 12, () -> c.air); shot("29_camera_antenne"); SystemClock.sleep(6000); ui(c::finish); SystemClock.sleep(2000);
+        CamActivity c = (CamActivity) open(CamActivity.class, "ip", "10.0.2.2", "code", "4321", "nom", "Côté public"); wait("relié", 20, () -> c.state == CamStream.ON); wait("à l'antenne", 12, () -> c.air); shot("29_camera_antenne"); SystemClock.sleep(6000); Log.i("BSTEST", "images encodees=" + c.s.sent + " sautees=" + c.s.lost); assertTrue("images perdues", c.s.lost < 5); ui(c::finish); SystemClock.sleep(2000);
     }
     private Object[] act(String code) { Object[] r = {null, ""}; ui(() -> Licence.activate(code, (ok, t) -> { r[0] = ok; r[1] = t; })); wait("réponse", 20, () -> r[0] != null); return r; }
     @Test public void c_licence() throws Exception {

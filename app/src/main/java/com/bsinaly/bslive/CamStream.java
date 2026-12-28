@@ -24,7 +24,7 @@ final class CamStream extends StreamBase {
     interface Watch { void change(int state, boolean air); }
     static final int SEARCH = 0, ON = 1, BADCODE = 2, FULL = 3;
     private final String ip, code, id, name; private final Watch watch; final MixMic mic; private final int w, h;
-    private final ArrayBlockingQueue<byte[]> q = new ArrayBlockingQueue<>(90); private volatile byte[] config; private volatile Socket k; private volatile boolean run, drop = true; private volatile int state = -1; private volatile boolean air;
+    private final ArrayBlockingQueue<byte[]> q = new ArrayBlockingQueue<>(90); private volatile byte[] config; private volatile Socket k; private volatile boolean run, drop = true; private volatile int state = -1; private volatile boolean air; volatile int sent, lost;
 
     CamStream(Context c, VideoSource v, MixMic m, String ip, String code, String id, String name, int w, int h, Watch x) { super(c, v, m); mic = m; this.ip = ip; this.code = code; this.id = id; this.name = name; this.w = w; this.h = h; watch = x; m.tap = this::sound; }
 
@@ -44,7 +44,7 @@ final class CamStream extends StreamBase {
                 o.write(("POST /cam HTTP/1.1\r\nX-Code: " + code + "\r\nX-Id: " + id + "\r\nX-Nom: " + URLEncoder.encode(name, "UTF-8") + "\r\n\r\n").getBytes("UTF-8")); o.flush();
                 String r = line(i); while (!line(i).isEmpty()) { }
                 if (r.contains(" 403") || r.contains(" 429")) { say(BADCODE); return; } if (r.contains(" 409")) { say(FULL); SystemClock.sleep(3000); continue; } if (!r.contains(" 200")) throw new IOException(r);
-                q.clear(); drop = true; if (config != null) o.write(config); s.setSoTimeout(0); say(ON); requestKeyframe();
+                q.clear(); drop = true; sent = lost = 0; if (config != null) o.write(config); s.setSoTimeout(0); say(ON); requestKeyframe();
                 Thread t = new Thread(() -> { try { int a, v; while ((a = i.read()) >= 0 && (v = i.read()) >= 0) order(a, v); } catch (IOException ignored) { } finally { try { s.close(); } catch (IOException ignored) { } } }, "ordres"); t.start();
                 while (run && !s.isClosed()) { byte[] b = q.poll(1000, java.util.concurrent.TimeUnit.MILLISECONDS); o.write(b == null ? pack(Cams.ALIVE, new byte[0]) : b); }
             } catch (InterruptedException e) { return; } catch (IOException e) { App.log("liaison", e); }
@@ -60,10 +60,10 @@ final class CamStream extends StreamBase {
         byte[] s = nal(sps), p = nal(pps); ByteBuffer b = ByteBuffer.allocate(8 + s.length + p.length); b.putShort((short) w).putShort((short) h).putInt(s.length).put(s).put(p); config = pack(Cams.CONFIG, b.array()); if (state == ON) q.offer(config);
     }
     @Override protected void getVideoDataImp(ByteBuffer v, MediaCodec.BufferInfo i) {
-        if (state != ON) return; boolean key = (i.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0; if (drop && !key) return;
+        if (state != ON) return; sent++; boolean key = (i.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0; if (drop && !key) { lost++; return; }
         ByteBuffer d = v.duplicate(); d.position(i.offset); d.limit(i.offset + i.size); byte[] b = new byte[i.size]; d.get(b);
         boolean ok = q.size() < 70 && q.offer(pack(Cams.VIDEO, ByteBuffer.allocate(9).put((byte) (key ? 1 : 0)).putLong(i.presentationTimeUs).array(), b, b.length));
-        if (ok) drop = false; else { drop = true; requestKeyframe(); } // réseau trop lent : on saute jusqu'à la prochaine image complète
+        if (ok) drop = false; else { lost++; drop = true; requestKeyframe(); } // réseau trop lent : on saute jusqu'à la prochaine image complète
     }
     @Override protected void onAudioInfoImp(int r, boolean s) { }
     @Override protected void getAudioDataImp(ByteBuffer b, MediaCodec.BufferInfo i) { }

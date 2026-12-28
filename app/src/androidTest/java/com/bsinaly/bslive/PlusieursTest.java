@@ -39,7 +39,11 @@ public class PlusieursTest {
         assertEquals("{}", http("http://127.0.0.1:8787/media", o.toByteArray(), "X-Code", Store.code, "X-Nom", "Reportage%20march%C3%A9.mp4", "Content-Type", "video/mp4")); assertEquals("Reportage marché", m.spots.get(0).name); assertEquals("415", http("http://127.0.0.1:8787/media", "faux".getBytes(), "X-Code", Store.code, "X-Nom", "x.mp4", "Content-Type", "video/mp4"));
         ui(() -> { Ctl.run("plan", "n", 0); Ctl.run("spot", "id", m.spots.get(0).id); }); SystemClock.sleep(2500); assertFalse(m.playing.isEmpty()); wait("fin du spot reçu", 12, () -> m.playing.isEmpty());
         ui(() -> Ctl.run("cam", "id", b.id)); wait("Scène à l'antenne", 3, () -> Cams.main.equals(b.id)); wait("Scène partie : retour au studio", 45, () -> Cams.main.isEmpty()); assertEquals("toujours en direct", Engine.LIVE, e.status); shot("43_retour_studio");
-        ui(() -> Ctl.run("auto", "n", 8)); wait("changement automatique", 12, () -> Cams.main.equals(a.id)); ui(() -> Ctl.run("auto", "n", 0)); SystemClock.sleep(1500); ui(e::unlive); ui(st::finish); SystemClock.sleep(2500); ui(Relay::stop);
+        ui(() -> Ctl.run("auto", "n", 8)); wait("changement automatique", 12, () -> Cams.main.equals(a.id)); ui(() -> Ctl.run("auto", "n", 0)); SystemClock.sleep(1500); ui(e::unlive); ui(st::finish); SystemClock.sleep(1500);
+        for (int i = 0; i < 10; i++) { // fermetures répétées, caméra distante à l'antenne
+            Activity x = open(StudioActivity.class); wait("réouverture " + i, 15, () -> e.ready() && a.seen && Cams.slot(a.id) == a.slot && SystemClock.elapsedRealtime() - e.lastFrame() < 800); ui(() -> Ctl.run("cam", "id", a.id)); SystemClock.sleep(500 + i * 90); ui(x::finish); SystemClock.sleep(300 + (i % 3) * 700);
+        }
+        Log.i("BSTEST", "fermetures ok"); ui(Relay::stop);
     }
     private static android.view.View text(android.view.ViewGroup g, String s) { for (int i = 0; i < g.getChildCount(); i++) { android.view.View v = g.getChildAt(i); if (v instanceof android.widget.TextView && s.contentEquals(((android.widget.TextView) v).getText())) return v; if (v instanceof android.view.ViewGroup) { v = text((android.view.ViewGroup) v, s); if (v != null) return v; } } return null; }
 

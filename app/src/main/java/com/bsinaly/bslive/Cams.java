@@ -60,7 +60,7 @@ final class Cams {
     }
 
     static final class Cam {
-        final Socket k; final String id, name; volatile int slot; volatile int w = 16, h = 9; volatile boolean seen, open = true; volatile long lastShown, born = SystemClock.elapsedRealtime(); volatile Bitmap thumb; volatile byte[] jpeg; volatile int shown;
+        final Socket k; final String id, name; volatile int slot; volatile int w = 16, h = 9; volatile boolean seen, open = true; volatile long lastShown, born = SystemClock.elapsedRealtime(); volatile Bitmap thumb; volatile Surface using; volatile byte[] jpeg; volatile int shown;
         private static final class Pk { byte[] b; boolean key; long ts; }
         private final ArrayBlockingQueue<Pk> q = new ArrayBlockingQueue<>(60); private final ArrayBlockingQueue<short[]> pcm = new ArrayBlockingQueue<>(16); private volatile byte[] sps, pps; private volatile int cfg; private boolean skip = true, primed;
         private final OutputStream out;
@@ -89,17 +89,18 @@ final class Cams {
             MediaCodec dc = null; Surface used = null; int done = -1; MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
             while (open) try {
                 Engine e = Engine.I; Surface s = e == null ? null : e.slot(slot);
-                if (s == null || !s.isValid() || cfg == 0) { if (dc != null) { dc.release(); dc = null; } q.clear(); skip = true; seen = false; born = SystemClock.elapsedRealtime(); SystemClock.sleep(60); continue; }
+                if (s == null || !s.isValid() || cfg == 0) { if (dc != null) { dc.release(); dc = null; } using = null; q.clear(); skip = true; seen = false; born = SystemClock.elapsedRealtime(); SystemClock.sleep(60); continue; }
                 if (dc == null || s != used || done != cfg) {
-                    if (dc != null) dc.release(); dc = null; done = cfg; used = s; q.clear(); skip = true;
+                    if (dc != null) dc.release(); dc = null; done = cfg; used = s; using = s; q.clear(); skip = true;
                     MediaFormat f = MediaFormat.createVideoFormat("video/avc", w, h); f.setByteBuffer("csd-0", ByteBuffer.wrap(sps)); f.setByteBuffer("csd-1", ByteBuffer.wrap(pps)); if (Build.VERSION.SDK_INT >= 30) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
                     MediaCodec x = MediaCodec.createDecoderByType("video/avc"); try { x.configure(f, s, null, 0); x.start(); } catch (RuntimeException z) { x.release(); throw z; } dc = x; send(KEY, 0);
                 }
                 Pk p = q.poll(8, TimeUnit.MILLISECONDS);
                 if (p != null) { int i = dc.dequeueInputBuffer(40000); if (i >= 0) { ByteBuffer b = dc.getInputBuffer(i); b.clear(); b.put(p.b, 9, p.b.length - 9); dc.queueInputBuffer(i, 0, p.b.length - 9, p.ts, p.key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0); } else { skip = true; q.clear(); send(KEY, 0); } }
                 int o; while ((o = dc.dequeueOutputBuffer(bi, 0)) >= 0 || o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { if (o < 0) continue; dc.releaseOutputBuffer(o, true); lastShown = SystemClock.elapsedRealtime(); shown++; if (!seen) { seen = true; App.changed(); } }
-            } catch (InterruptedException x) { break; } catch (Throwable x) { App.log("camera distante", x); if (dc != null) try { dc.release(); } catch (Throwable ignored) { } dc = null; SystemClock.sleep(400); }
+            } catch (InterruptedException x) { break; } catch (Throwable x) { App.log("camera distante", x); if (dc != null) try { dc.release(); } catch (Throwable ignored) { } dc = null; using = null; SystemClock.sleep(400); }
             if (dc != null) try { dc.release(); } catch (Throwable ignored) { }
+            using = null;
         }
     }
 }

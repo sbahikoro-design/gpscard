@@ -47,11 +47,13 @@ final class Compositor extends BaseFilterRender {
         alive = true; thread = new HandlerThread("habillage"); thread.start(); hd = new Handler(thread.getLooper()); hd.post(loop);
         Runnable r = ready; if (r != null) App.ui.post(r);
     }
+    private final java.util.concurrent.locks.ReentrantLock pen = new java.util.concurrent.locks.ReentrantLock();
     private final Runnable loop = new Runnable() {
         @Override public void run() {
             if (!alive) return; long t0 = System.currentTimeMillis(); Canvas c = null; Surface s = sf[OVER];
+            pen.lock(); if (!alive) { pen.unlock(); return; }
             try { c = s.lockHardwareCanvas(); stage.draw(c, getWidth(), getHeight(), t0, App.m, false, true); } catch (Throwable e) { App.log("habillage", e); }
-            finally { if (c != null) try { s.unlockCanvasAndPost(c); } catch (Throwable ignored) { } }
+            finally { if (c != null) try { s.unlockCanvasAndPost(c); } catch (Throwable ignored) { } pen.unlock(); }
             if (alive) hd.postDelayed(this, Math.max(4, (stage.moving() ? 33 : 100) - (System.currentTimeMillis() - t0)));
         }
     };
@@ -91,9 +93,15 @@ final class Compositor extends BaseFilterRender {
         GLES20.glViewport(0, 0, W, H); use(po, 2, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex[OVER - 1], mt[OVER]); // la classe mère trace ce dernier plan
     }
     @Override protected void disableResources() { GLES20.glDisable(GLES20.GL_BLEND); GlUtil.disableResources(po.tex, po.pos); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); }
+    private boolean uses(Surface s) { if (s != null) for (Surface x : sf) if (x == s) return true; return false; }
+    private static boolean held(Surface s) { for (Cams.Cam c : Cams.list) if (c.using == s) return true; return false; }
     @Override public void release() {
         alive = false; spotOn = false; if (thread != null) thread.quitSafely();
-        for (int i = 1; i <= OVER; i++) if (sf[i] != null) { sf[i].release(); st[i].release(); }
+        // personne ne doit encore dessiner ou décoder sur une surface qu'on libère
+        boolean free = false; try { free = pen.tryLock(400, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) { }
+        long end = SystemClock.elapsedRealtime() + 500; for (Cams.Cam c : Cams.list) while (uses(c.using) && SystemClock.elapsedRealtime() < end) SystemClock.sleep(4);
+        for (int i = 1; i <= OVER; i++) if (sf[i] != null && (i != OVER || free) && !held(sf[i])) { sf[i].release(); st[i].release(); }
+        if (free) pen.unlock();
         GLES20.glDeleteProgram(p2.id); GLES20.glDeleteProgram(pe.id); GLES20.glDeleteProgram(po.id); GLES20.glDeleteTextures(5, tex, 0);
     }
 }

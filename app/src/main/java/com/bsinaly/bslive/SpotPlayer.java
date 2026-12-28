@@ -37,7 +37,7 @@ final class SpotPlayer {
     private void finish() { if (on) { stop(); end.run(); } }
     void stop() {
         on = false; comp.spotOn = false; mic.spotEnd();
-        if (mp != null) { MediaPlayer p = mp; mp = null; App.ui.postDelayed(p::release, 350); }
+        if (mp != null) { MediaPlayer p = mp; mp = null; try { p.pause(); } catch (RuntimeException ignored) { } App.ui.postDelayed(p::release, 350); }
     }
     private void sound(Uri uri) {
         MediaExtractor ex = new MediaExtractor(); MediaCodec dc = null;

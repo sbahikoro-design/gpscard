@@ -1,0 +1,69 @@
+name: Compiler BS SUSO EXPORT
+
+on:
+  push:
+    branches: [bs-suso-export]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilation de l'APK
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk BS_SUSO_EXPORT.apk
+      - name: Faux serveur Survey Solutions (essai)
+        run: |
+          nohup python3 .github/mock/mock_suso.py > mock.log 2>&1 &
+          sleep 2 && curl -s -o /dev/null -w "mock %{http_code}\n" http://127.0.0.1:8000/2026/api/v1/questionnaires?limit=40\&offset=1
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Essai sur un téléphone Android simulé
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb logcat -c
+            gradle connectedDebugAndroidTest --no-daemon > test.log 2>&1 && echo OK > resultat.txt || echo ECHEC > resultat.txt
+            tail -80 test.log
+            adb logcat -d -s BSTEST:I BSSUSO:I TestRunner:I AndroidRuntime:E WM-WorkerWrapper:I | tail -150
+            for i in 0 1 2 3; do adb pull /sdcard/Pictures/bs_ecran_$i.png ecran_$i.png || true; done
+            for i in 0 1 2 3; do ffmpeg -v error -y -i ecran_$i.png -vf scale=420:-1 -q:v 7 ecran_$i.jpg && echo "IMGDEBUT$i" && base64 -w 0 ecran_$i.jpg && echo && echo "IMGFIN$i" || true; done
+            grep -q OK resultat.txt
+      - name: Journal du faux serveur
+        if: always()
+        run: tail -40 mock.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai
+          path: |
+            ecran_*.png
+            BS_SUSO_EXPORT.apk
+            app/build/reports/androidTests/**
+      - name: Publication (lien de téléchargement direct)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bs-suso-export-v1.0.${{ github.run_number }}
+          name: BS SUSO EXPORT v1.0 (build ${{ github.run_number }})
+          target_commitish: bs-suso-export
+          files: BS_SUSO_EXPORT.apk
+          body: |
+            📱 **BS_SUSO_EXPORT.apk** — export automatique quotidien des formulaires Survey Solutions F01 à F38 (SPSS, statut Tous) vers Téléchargements/ANACARDE DEC. Android 8 ou plus. BSINALY.

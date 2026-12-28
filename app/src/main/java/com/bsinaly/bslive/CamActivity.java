@@ -52,7 +52,7 @@ public class CamActivity extends Activity {
             s.startPreview(tv); side = -1; s.startStream(""); s.go(); App.ui.post(tick);
         } catch (Throwable e) { App.log("camera", e); shut(); chip.setText("La caméra n'a pas pu s'ouvrir. Fermez les autres applications."); }
     }
-    private void shut() { App.ui.removeCallbacks(tick); if (s == null) return; CamStream x = s; s = null; cam = null; x.end(); try { if (x.isStreaming()) x.stopStream(); if (x.isOnPreview()) x.stopPreview(); x.release(); } catch (Throwable e) { App.log("fermeture", e); } }
+    private void shut() { App.ui.removeCallbacks(tick); if (s == null) return; CamStream x = s; Camera2Source c = cam; s = null; cam = null; x.end(); Engine.end(x, c, x.mic); }
     private void show(int st, boolean a) {
         state = st; air = a; chip.setText(st == CamStream.BADCODE ? "Code refusé. Quittez et retapez le code." : st == CamStream.FULL ? "Le studio a déjà ses 3 caméras" : st == CamStream.SEARCH ? "Connexion au studio…" : a ? "À L'ANTENNE" : "Prêt, pas à l'antenne"); chip.setBackground(Ui.box(this, a ? Ui.RED : st == CamStream.ON ? 0xCC1B7A3D : 0xCC10141B, 10));
         GradientDrawable g = new GradientDrawable(); g.setStroke(Ui.dp(this, a ? 10 : 0), Ui.RED); frame.setBackground(g);

@@ -128,10 +128,17 @@ final class Engine implements ConnectChecker {
     void side(int r) { side = r; if (s != null && shown != r) turn(); }
     void close() {
         stopSpot();
-        if (s != null) try { s.release(); } catch (Throwable e) { App.log("fermeture", e); }
+        if (s != null) end(s, cam, mic);
         s = null; status = IDLE;
     }
 
+    /** Ferme une seule fois : la bibliothèque libère mal ses surfaces si on les lui fait fermer deux fois. */
+    static void end(com.pedro.library.base.StreamBase x, Camera2Source c, MixMic a) {
+        try {
+            if (x.isStreaming()) x.stopStream(); if (x.isRecording()) x.stopRecord(); if (x.isOnPreview()) x.stopPreview();
+            if (x.getGlInterface().isRunning()) x.release(); else { if (c.isRunning()) c.stop(); if (a.isRunning()) a.stop(); c.release(); }
+        } catch (Throwable e) { App.log("fermeture", e); }
+    }
     // — direct —
     boolean live(String endpoint) {
         if (s == null || s.isStreaming()) return false;

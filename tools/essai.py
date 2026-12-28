@@ -114,13 +114,15 @@ retour() if not find("Codes de licence") else None
 assert devant(), "l'appli ne doit pas se fermer"
 arret(); ouvre(); assert find("Codes de licence", attente=20), "la connexion doit être gardée"; print("CONNEXION GARDÉE OK"); shot("reouverture")
 tap("Awa Kone…") if find("Awa Kone…") else tap(f"{c[:3]} {c[3:6]} {c[6:]}…"); shot("fiche")
-tap("Copier"); assert find("Message copié", attente=2), "le message doit être copié"; shot("copie", 0)
+tap("Copier"); shot("copie", 0); assert "Copiez le message" not in vue(), "la copie doit être directe"
 tap("Envoyer par WhatsApp"); time.sleep(4); shot("whatsapp", 0); assert not devant(), "WhatsApp doit s'ouvrir dans une autre appli"; print("WHATSAPP OK")
 sh(f"am start -n {PKG}/.MainActivity"); time.sleep(2); assert find("Envoyer par WhatsApp", attente=5), "on doit retrouver la fiche"
 tap("Suspendre"); assert find("Suspendre cette licence ?", attente=5), "la question doit s'afficher"; shot("question", 0)
 o = re.search(r'text="(?:Oui|OUI)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', vue()); o = list(map(int, o.groups())); sh(f"input tap {(o[0] + o[2]) // 2} {(o[1] + o[3]) // 2}")
 assert find("Réactiver", attente=10), "la licence doit être suspendue"; shot("suspendue"); assert admin("tout")["codes"][0]["statut"] == "suspendu"; tap("Réactiver"); assert find("Suspendre", attente=10); print("SUSPENDRE ET RÉACTIVER OK")
 retour(); assert not find("Envoyer par WhatsApp"), "retour doit fermer la fiche"
+p = find("Codes de licence"); d = int(sh("wm density").split()[-1]) / 160; q = re.search(r'class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', vue())
+if q: q = list(map(int, q.groups())); sh(f"input tap {(q[0] + q[2]) // 2} {(q[1] + q[3]) // 2}"); time.sleep(1); sh("input keyevent 279"); time.sleep(1); print("COLLÉ :", "voici votre code BS LIVE" in vue()); shot("colle", 0); arret(); ouvre(); assert find("Codes de licence", attente=20)
 for o in ("Journal", "Réglages"): tap(o, last=True); shot(o.lower())
 retour(); assert find("Codes de licence", attente=5), "retour doit ramener aux codes"; print("RETOUR OK")
 sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); shot("paysage", 4); assert find("Codes de licence", attente=5); sh("settings put system user_rotation 0"); time.sleep(3)

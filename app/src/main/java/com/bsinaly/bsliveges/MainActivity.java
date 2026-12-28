@@ -401,7 +401,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void copy(String t) { main.post(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("BS LIVE", t))); }
+        public void copy(String t) { main.post(() -> {
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("BS LIVE", t));
+            if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(MainActivity.this, "Message copié", Toast.LENGTH_SHORT).show(); // ensuite, Android le montre lui-même
+        }); }
 
         @JavascriptInterface
         public void open(String url) { main.post(() -> external(url)); }

@@ -118,13 +118,9 @@ class MainActivity : Activity() {
         tab = t; liveBox = null; liveSig = ""
         tabs.removeAllViews()
         listOf("Accueil", "Questionnaires", "Réglages", "Journal").forEachIndexed { i, name ->
-            tabs.addView(tv(name, 14f, if (i == t) green else soft, i == t).apply {
-                gravity = Gravity.CENTER; setPadding(dp(2), dp(14), dp(2), dp(12))
-                if (i == t) background = GradientDrawable().apply { setColor(Color.WHITE) }.let { bg ->
-                    android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(bg, GradientDrawable().apply { setColor(gold) })).apply {
-                        setLayerInset(1, dp(10), dp(44), dp(10), 0)
-                    }
-                }
+            tabs.addView(col().apply {
+                addView(tv(name, 14f, if (i == t) green else soft, i == t).apply { gravity = Gravity.CENTER; setPadding(dp(2), dp(14), dp(2), dp(10)) }, lp())
+                addView(View(this@MainActivity).apply { setBackgroundColor(if (i == t) gold else Color.TRANSPARENT) }, lp(h = dp(3)).apply { leftMargin = dp(12); rightMargin = dp(12) })
                 setOnClickListener { show(i) }
             }, lp(w = 0, weight = 1f))
         }
@@ -309,7 +305,8 @@ class MainActivity : Activity() {
     private fun field(label: String, value: String, type: Int = InputType.TYPE_CLASS_TEXT, hint: String = ""): EditText {
         page.addView(tv(label, 13.5f, soft).apply { setPadding(0, dp(12), 0, dp(4)) })
         val e = EditText(this).apply {
-            setText(value); inputType = type; this.hint = hint; textSize = 16f; setTextColor(ink); setSingleLine(true)
+            setSingleLine(true); setText(value); inputType = type; this.hint = hint; textSize = 16f; setTextColor(ink)
+            if ((type and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_PASSWORD) transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
             background = box(Color.WHITE, 12, line); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         page.addView(e, lp())
@@ -324,7 +321,9 @@ class MainActivity : Activity() {
         val login = field("Login du compte API user", c.login, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         val pass = field("Mot de passe", c.password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val showPass = CheckBox(this).apply { text = "Afficher le mot de passe"; setTextColor(soft); buttonTintList = ColorStateList.valueOf(green2)
-            setOnCheckedChangeListener { _, v -> pass.inputType = InputType.TYPE_CLASS_TEXT or (if (v) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD); pass.setSelection(pass.text.length) } }
+            setOnCheckedChangeListener { _, v ->
+                pass.transformationMethod = if (v) null else android.text.method.PasswordTransformationMethod.getInstance()
+                pass.setSelection(pass.text.length) } }
         page.addView(showPass)
         page.addView(tv("Le login et le mot de passe restent chiffrés sur ce téléphone. Le compte doit avoir le rôle « API user » : un administrateur du serveur le crée dans HQ (Équipes et rôles → API users).", 12.5f, soft).apply { setPadding(0, dp(4), 0, 0) })
 

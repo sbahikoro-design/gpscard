@@ -1,3 +1,4 @@
 # Adresse du serveur de licences BS LIVE (application web Apps Script), seule sur sa ligne.
 # Toutes les applis installées la lisent ici : la changer ne demande pas de nouvel APK.
 # Tant qu'aucune adresse n'est inscrite, l'appli reste ouverte sans code.
+https://script.google.com/macros/s/AKfycbzERpnDYB2QdH_u4pwafyG0ignamlCqSOdtm0Ms_F1ZEec72mIZBsc7tl_Fv9UJYHEchA/exec

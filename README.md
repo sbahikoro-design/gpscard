@@ -1,2 +1,2 @@
 # BS LIVE
-Application Android de direct (Facebook, YouTube, TikTok si le compte a une clé) : logo, bandeau défilant, tableau de score, chrono, animation BUT, affiches de match, spots, enregistrement. Un deuxième téléphone peut tenir le score sur le même réseau.
+Studio de direct sur Android (Facebook, YouTube, TikTok si le compte a une clé) : logo, bandeau, affiches, score, spots, enregistrement. Jusqu'à trois autres téléphones servent de caméras sur le même réseau local. Licences par code, gérées par une application Google Apps Script (dossier `admin`).

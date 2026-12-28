@@ -14,6 +14,8 @@ adb forward tcp:9787 tcp:8787; (adb logcat -s BSTEST:I | while read -r l; do cas
 gradle installDebug installDebugAndroidTest --no-daemon > essai/installation.log 2>&1 || { tail -40 essai/installation.log; exit 1; }
 adb shell am instrument -w -e class com.bsinaly.bslive.PlusieursTest com.bsinaly.bslive.test/androidx.test.runner.AndroidJUnitRunner | tee essai/test2.log
 adb pull /sdcard/Android/data/com.bsinaly.bslive/files/essai essai/ecrans2 2>/dev/null
+adb logcat -d | grep -E -A28 "FATAL EXCEPTION|F DEBUG.*(Abort|signal|pid:)" | cut -c1-240 | head -120
+if git log -1 --format=%s | grep -q rapide; then grep -E "BSTEST|BSLIVE  :" <(adb logcat -d) | tail -60; cat essai/faux_studio.log essai/cameras.log; ls essai/ecrans2; sudo apt-get install -yq imagemagick > /dev/null 2>&1; montage $(ls essai/ecrans2/[56]*.png) -resize 400x -tile 5x -geometry +6+6 -quality 72 essai/v.jpg; montage essai/ecrans2/29*.png -resize 1000x essai/h.jpg; for n in v h; do echo "IMG_$n"; base64 -w 60000 essai/$n.jpg; echo "FIN_$n"; done; exit 1; fi
 adb shell pm clear com.bsinaly.bslive > /dev/null
 adb shell am instrument -w -e class com.bsinaly.bslive.StudioTest com.bsinaly.bslive.test/androidx.test.runner.AndroidJUnitRunner | tee essai/test.log
 cat essai/cameras.log essai/faux_studio.log; ffprobe -v error -show_entries stream=codec_name,width,height -of compact essai/camera.h264; ffprobe -v error -show_entries stream=codec_name:format=duration -of compact essai/plusieurs.flv

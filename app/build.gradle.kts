@@ -11,8 +11,8 @@ android {
         applicationId = "com.bsinaly.babigta"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "5.1"
+        versionCode = 8
+        versionName = "5.2"
     }
     buildTypes {
         release {

@@ -1,0 +1,11 @@
+<resources>
+    <color name="nuit">#101827</color>
+    <color name="menthe">#34D399</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/menthe</item>
+        <item name="android:colorPrimary">@color/nuit</item>
+        <item name="android:windowBackground">@color/nuit</item>
+        <item name="android:statusBarColor">@color/nuit</item>
+        <item name="android:navigationBarColor">@color/nuit</item>
+    </style>
+</resources>

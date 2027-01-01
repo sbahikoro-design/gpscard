@@ -2,7 +2,11 @@
 import os, random, re, subprocess, sys, time, html
 api = int(sys.argv[1]); P = "com.bs.cleaner"; os.makedirs("captures", exist_ok=True); k = 0
 def sh(*a): return subprocess.run(["adb", "shell", *a], capture_output=True, text=True).stdout
-def adb(*a): subprocess.run(["adb", *a], check=True)
+def adb(*a):
+    for n in range(30):
+        if subprocess.run(["adb", *a]).returncode == 0: return
+        time.sleep(3)
+    sys.exit("ECHEC adb " + " ".join(a))
 def shot(n):
     global k; k += 1
     open(f"captures/{k:02d}-{n}.png", "wb").write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
@@ -60,11 +64,11 @@ else:
 sh("appops", "set", P, "GET_USAGE_STATS", "allow")
 sh("am", "force-stop", P); sh("am", "start", "-W", "-n", f"{P}/.MainActivity")
 tap("Analyser mon téléphone", 60); find("à nettoyer sans risque", 90); shot("resultats")
-tap("Gros fichiers", scroll=True); find("video.mp4"); shot("gros"); tap("Retour")
-tap("Photos similaires", scroll=True); find("meilleure qualité", 60); shot("similaires"); tap("Retour")
+tap("Gros fichiers", scroll=True); find("video.mp4"); shot("gros"); tap("‹")
+tap("Photos similaires", scroll=True); find("meilleure qualité", 60); shot("similaires"); tap("‹")
 tap("Doublons", scroll=True); find("photo-copie"); shot("doublons")
 tap("Tout"); find("Supprimer 1"); tap("photo.jpg"); find("Supprimer 1"); print("OK dernière copie protégée")
-tap("Supprimer 1"); find("Corbeille"); shot("confirmation"); tap("Annuler"); tap("Retour")
+tap("Supprimer 1"); find("Corbeille"); shot("confirmation"); tap("Annuler"); tap("‹")
 up(); tap("Nettoyage intelligent", scroll=True); find("Nettoyer la sélection")
 # le titre et le texte contiennent aussi « Corbeille » : viser le bouton
 ns = [b for s, b in nodes() if s.strip().lower() == "corbeille"]
@@ -78,8 +82,8 @@ tap("Restaurer ou libérer", scroll=True); find("photo-copie"); shot("corbeille"
 check(exists(f"{S}/Download/photo-copie.jpg"), "restauration")
 tap("Tout"); tap("Effacer"); find("définitivement"); 
 b = [b for s, b in nodes() if s.strip().lower() == "effacer"][-1]; sh("input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(3)
-find("corbeille est vide"); tap("Retour")
-tap("Taille, dernière utilisation", scroll=True); find("applications, de la plus"); shot("applications"); tap("Retour")
+find("corbeille est vide"); tap("‹")
+tap("Taille, dernière utilisation", scroll=True); find("applications, de la plus"); shot("applications"); tap("‹")
 if api >= 30:
     tap("Sans toucher à tes comptes", scroll=True); time.sleep(3); shot("cache")
     check(any("cache" in s.lower() for s, _ in nodes()), "écran système de vidage du cache")

@@ -493,7 +493,8 @@ public class MainActivity extends Activity {
     void foot() {
         int n = 0; long s = 0;
         for (Item i : result.items) if (i.selected) { n++; s += i.size; }
-        footer.setEnabled(n > 0); footer.setAlpha(n > 0 ? 1 : .45f);
+        footer.setEnabled(n > 0);
+        footer.setBackground(Ui.round(this, n > 0 ? Ui.RED : Ui.CARD2, 14, true)); footer.setTextColor(n > 0 ? Ui.BG : Ui.SOFT);
         footer.setText(n == 0 ? "Coche les éléments à supprimer" : "Supprimer " + n + " élément" + (n > 1 ? "s" : "") + " (" + Ui.size(s) + ")");
     }
     void preview(Item i) {

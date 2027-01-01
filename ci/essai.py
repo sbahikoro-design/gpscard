@@ -83,9 +83,9 @@ check(exists(f"{S}/Download/photo-copie.jpg"), "restauration")
 tap("Tout"); tap("Effacer"); find("définitivement"); 
 b = [b for s, b in nodes() if s.strip().lower() == "effacer"][-1]; sh("input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(3)
 find("corbeille est vide"); tap("‹")
-tap("Taille, dernière utilisation", scroll=True); find("applications, de la plus"); shot("applications"); tap("‹")
+tap("Taille, dernière utilisation", scroll=True); find("applications, de la plus"); find("préinstallée"); shot("applications"); tap("préinstallée"); find("Vider le cache (écran"); tap("FERMER"); tap("‹")
 if api >= 30:
-    tap("Sans toucher à tes comptes", scroll=True); time.sleep(3); shot("cache")
-    check(any("cache" in s.lower() for s, _ in nodes()), "écran système de vidage du cache")
+    tap("Sans toucher à tes comptes", scroll=True); find("Clear temporary"); shot("cache")
+    b = [b for s, b in nodes() if s.strip() == "Clear"][-1]; sh("input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(3); shot("cache-vide"); find("Outils", scroll=True)
 crash = sh("logcat", "-d", "AndroidRuntime:E", "*:S")
 check(P not in crash, "aucun plantage"); print("ESSAI RÉUSSI, Android API", api)

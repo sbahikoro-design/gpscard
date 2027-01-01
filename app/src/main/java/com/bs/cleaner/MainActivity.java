@@ -666,7 +666,7 @@ public class MainActivity extends Activity {
                 Row r = row(o); Trash.Entry e = trash.get(p);
                 File f = new File(e.original);
                 r.a.setText(f.getName()); r.b.setText(f.getParent());
-                r.c.setText(Ui.size(e.size) + "  •  effacé le " + df.format(new Date(e.date + Trash.KEEP)));
+                r.c.setText(Ui.size(e.size) + "  •  effacement le " + df.format(new Date(e.date + Trash.KEEP)));
                 r.box.setChecked(e.selected);
                 String x = ScanEngine.ext(f.getName()).toUpperCase(Locale.ROOT); r.tag.setText(x.isEmpty() || x.length() > 5 ? "?" : x);
                 return r.v;
@@ -715,7 +715,7 @@ public class MainActivity extends Activity {
     }
 
     // ---------- Applications ----------
-    static final class AppRow { String pkg, name; Drawable icon; long size, cache, last; }
+    static final class AppRow { String pkg, name; Drawable icon; long size, cache, last; boolean system; }
     boolean installed(String p) { try { getPackageManager().getPackageInfo(p, 0); return true; } catch (Exception e) { return false; } }
 
     void clearCaches() {
@@ -737,8 +737,11 @@ public class MainActivity extends Activity {
             StorageStatsManager ssm = getSystemService(StorageStatsManager.class);
             List<AppRow> out = new ArrayList<>();
             for (ApplicationInfo ai : pm.getInstalledApplications(0)) {
-                if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0 || ai.packageName.equals(getPackageName())) continue;
+                boolean sys = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+                // Préinstallées : seulement celles que l'on peut ouvrir (Chrome, YouTube…)
+                if (ai.packageName.equals(getPackageName()) || (sys && pm.getLaunchIntentForPackage(ai.packageName) == null)) continue;
                 AppRow a = new AppRow();
+                a.system = sys;
                 a.pkg = ai.packageName; a.name = String.valueOf(ai.loadLabel(pm));
                 try { a.icon = ai.loadIcon(pm); } catch (Throwable ignored) { }
                 a.size = new File(ai.sourceDir).length();
@@ -766,7 +769,7 @@ public class MainActivity extends Activity {
                 r.box.setVisibility(View.GONE); r.img.setImageDrawable(a.icon);
                 r.a.setText(a.name);
                 r.b.setText(!u ? "Taille de l'installation seule" : a.last <= 0 ? "Aucune utilisation relevée depuis un an" : "Utilisée " + ago(a.last));
-                r.c.setText(Ui.size(a.size) + (a.cache > 0 ? "  •  dont cache " + Ui.size(a.cache) : ""));
+                r.c.setText(Ui.size(a.size) + (a.cache > 0 ? "  •  dont cache " + Ui.size(a.cache) : "") + (a.system ? "  •  préinstallée" : ""));
                 return r.v;
             }
         };
@@ -781,7 +784,7 @@ public class MainActivity extends Activity {
         }
         list.setOnItemClickListener((p, v, i, id) -> {
             AppRow a = apps.get(i);
-            new AlertDialog.Builder(this).setTitle(a.name).setItems(new String[]{"Vider le cache (écran Stockage)", "Désinstaller"}, (d, w) -> {
+            new AlertDialog.Builder(this).setTitle(a.name).setItems(a.system ? new String[]{"Vider le cache (écran Stockage)"} : new String[]{"Vider le cache (écran Stockage)", "Désinstaller"}, (d, w) -> {
                 if (w == 0) details(a.pkg);
                 else { pendingUninstall = a.pkg; open(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + a.pkg))); }
             }).setNegativeButton("Fermer", null).show();

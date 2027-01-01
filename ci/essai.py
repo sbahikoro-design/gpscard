@@ -45,7 +45,10 @@ for _ in range(60):
     x, y = random.randrange(1600), random.randrange(1200); d.ellipse([x-200, y-200, x+200, y+200], fill=tuple(random.randrange(256) for _ in range(3)))
 im.save("/tmp/f/a.jpg", quality=95); im.resize((1200, 900)).save("/tmp/f/b.jpg", quality=70)
 S = "/sdcard"
-sh(f"mkdir -p {S}/DCIM/Camera {S}/Download {S}/Documents/Projet/vide")
+for _ in range(40):  # mémoire partagée pas toujours prête au démarrage
+    sh(f"mkdir -p {S}/DCIM/Camera {S}/Download {S}/Pictures {S}/Movies {S}/Documents/Projet/vide")
+    if exists(f"{S}/DCIM/Camera") and exists(f"{S}/Documents/Projet/vide"): break
+    time.sleep(2)
 adb("push", "/tmp/f/a.jpg", f"{S}/DCIM/Camera/photo.jpg"); adb("push", "/tmp/f/a.jpg", f"{S}/Download/photo-copie.jpg")
 adb("push", "/tmp/f/b.jpg", f"{S}/Pictures/photo-petite.jpg"); adb("push", "BS_CLEANER.apk", f"{S}/Download/app.apk")
 sh(f"dd if=/dev/zero of={S}/Movies/video.mp4 bs=1048576 count=60")

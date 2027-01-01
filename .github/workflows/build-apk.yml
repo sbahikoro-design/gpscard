@@ -41,6 +41,7 @@ jobs:
         with: { name: BS_CLEANER-apk }
       - name: KVM
         run: |
+          pip install --break-system-packages -q pillow
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -51,6 +52,9 @@ jobs:
           profile: pixel_5
           disable-animations: true
           script: python3 ci/essai.py ${{ matrix.api }}
+      - name: Captures d'écran réduites dans le journal (émulateur, photos de test)
+        if: always()
+        run: python3 ci/captures.py
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "captures-${{ matrix.api }}", path: captures }
